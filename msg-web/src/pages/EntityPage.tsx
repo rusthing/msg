@@ -649,6 +649,8 @@ export default function EntityPage({
         title: 'ID',
         dataIndex: 'id',
         width: 150,
+        // 主键相当于序号列：保持最前并左固定
+        fixed: 'left',
         render: (value: string) => (
           <Tooltip title={value}>
             <span className="msg-mono">{shortId(value)}</span>
@@ -661,12 +663,21 @@ export default function EntityPage({
     // 按钮最近，与 alarm / dtw 等前端的列表一致。
     // 持久化已移出列表，只在编辑弹窗里改：它会改变消息链路语义，不该在列表上误触。
     const trailingSwitches: ColumnsType<MsgRow> = [];
+    // 名称列是身份列：统一提到最前（ID 之后）并左固定，其余列保持元数据顺序
+    let nameColumn: ColumnsType<MsgRow>[number] | undefined;
 
     for (const field of config.fields) {
       // 固定条件下这一列每行都一样（子表只属于当前主记录），不重复展示
       if (field.inTable === false || fixedKeys.includes(field.key)) {
         continue;
       }
+      // `title` / `eventCode` / `code` 这类主键文案也是身份列（如投递记录的「标题」）
+      const isNameColumn =
+        field.key === 'name' ||
+        field.key === 'title' ||
+        /名称|姓名|标题/.test(field.label);
+      const isTrailingSwitch =
+        field.switchable && (field.key === 'enabled' || field.key === 'simEnabled');
       const center = field.kind === 'dic' || field.kind === 'bool';
       const column: ColumnsType<MsgRow>[number] = {
         title: field.label,
@@ -683,6 +694,8 @@ export default function EntityPage({
                 <BoolSwitch
                   value={Boolean(record[field.key])}
                   onToggle={(next) => toggleField(record, field, next)}
+                  onText={field.key === 'simEnabled' ? '允许' : '启用'}
+                  offText={field.key === 'simEnabled' ? '禁止' : '停用'}
                 />
               </span>
             );
@@ -690,11 +703,23 @@ export default function EntityPage({
           return renderCell(field, record, refOptions);
         },
       };
-      if (field.switchable && (field.key === 'enabled' || field.key === 'simEnabled')) {
+      if (isNameColumn) {
+        // 固定列必须有明确宽度
+        column.fixed = 'left';
+        column.width = column.width ?? 180;
+        nameColumn = column;
+      } else if (isTrailingSwitch) {
+        // 开关列右固定，紧挨操作列；文字写在开关内部。窄屏下与操作列一起取消固定。
+        column.fixed = isDesktop ? 'right' : undefined;
+        column.width = column.width ?? 110;
         trailingSwitches.push(column);
       } else {
         result.push(column);
       }
+    }
+
+    if (nameColumn) {
+      result.splice(config.showId ? 1 : 0, 0, nameColumn);
     }
 
     for (const extra of config.extraColumns ?? []) {

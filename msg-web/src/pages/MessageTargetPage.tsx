@@ -308,6 +308,8 @@ export default function MessageTargetPage() {
       title: '消息',
       dataIndex: 'messageId',
       width: 190,
+      // 身份列：左固定，横向滚动时保持可见
+      fixed: 'left',
       render: (value: string) => (
         <Tooltip title={String(value)}>
           <span>{messageLabels.get(String(value)) ?? shortId(value)}</span>
@@ -470,7 +472,7 @@ export default function MessageTargetPage() {
           columns={columns}
           dataSource={data.list}
           tableLayout="fixed"
-          scroll={{ x: 1030 }}
+          scroll={{ x: 1110 }}
           pagination={{
             current: pageNum,
             pageSize,

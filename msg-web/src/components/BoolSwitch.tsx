@@ -20,9 +20,12 @@ interface BoolSwitchProps {
   onToggle: (next: boolean) => Promise<void>;
   /** 切换前的二次确认文案；不传则直接切 */
   confirmContent?: string;
+  /** 开关内的文字；不传则保持纯开关 */
+  onText?: string;
+  offText?: string;
 }
 
-export default function BoolSwitch({ value, onToggle, confirmContent }: BoolSwitchProps) {
+export default function BoolSwitch({ value, onToggle, confirmContent, onText, offText }: BoolSwitchProps) {
   const { message, modal } = AntdApp.useApp();
   const [checked, setChecked] = useState(value);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +68,8 @@ export default function BoolSwitch({ value, onToggle, confirmContent }: BoolSwit
       checked={checked}
       loading={submitting}
       onChange={handleChange}
+      checkedChildren={onText}
+      unCheckedChildren={offText}
     />
   );
 }
