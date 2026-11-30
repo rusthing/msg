@@ -52,6 +52,7 @@ import ChannelOptionsEditor from '../components/ChannelOptionsEditor';
 import JsonEditor from '../components/JsonEditor';
 import JsonText from '../components/JsonText';
 import OptionButtons from '../components/OptionButtons';
+import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import StatusTag from '../components/StatusTag';
 import TemplateEditor from '../components/TemplateEditor';
 import type { DirectoryBundle } from '../api/directory';
@@ -61,6 +62,7 @@ import type { EntityConfig, FieldConfig, RowActionContext } from '../entities';
 import { dicOptions } from '../dic';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
+import { useEventSources } from '../hooks/useEventSources';
 import { useRefOptions, type RefOptions } from '../hooks/useRefOptions';
 import {
   EMPTY,
@@ -400,6 +402,10 @@ export default function EntityPage({
       },
     );
 
+  const { sources: eventSources } = useEventSources();
+  const sourceField = config.sourceField;
+  const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
+
   const [draft, setDraft] = useState<FilterDraft>({});
   const [keyword, setKeyword] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -467,8 +473,12 @@ export default function EntityPage({
   const filterDirectory = useDirectoryOptions(filterSubjectSource, true);
 
   const searchFields = useMemo(
-    () => config.fields.filter((field) => field.searchable && !fixedKeys.includes(field.key)),
-    [config.fields, fixedKeys],
+    () =>
+      config.fields.filter(
+        (field) =>
+          field.searchable && !fixedKeys.includes(field.key) && field.key !== config.sourceField,
+      ),
+    [config.fields, fixedKeys, config.sourceField],
   );
   const formFields = useMemo(
     () => config.fields.filter((field) => field.inForm !== false && !fixedKeys.includes(field.key)),
@@ -486,7 +496,11 @@ export default function EntityPage({
   const [activeTemplateTab, setActiveTemplateTab] = useState('');
 
   /** 把草稿 + 关键字翻成 QueryDto 的查询参数；空值不传，避免变成等值条件 */
-  const applyFilters = (next: FilterDraft, nextKeyword: string) => {
+  const applyFilters = (
+    next: FilterDraft,
+    nextKeyword: string,
+    nextSourceId: string = activeSourceId,
+  ) => {
     const params: QueryParams = {
       // 固定条件始终跟着查询走，重置也删不掉（主从页的子表只属于当前主记录）
       ...fixedFilters,
@@ -494,7 +508,14 @@ export default function EntityPage({
       // 排序跟着条件一起走：重置之后仍然是「最新的在最上面」
       _orderBy: config.defaultOrderBy,
     };
+    // 来源页签是顶层条件：切换后覆盖筛选区里的同名字段，避免两个来源互相打架
+    if (sourceField) {
+      params[sourceField] = nextSourceId || undefined;
+    }
     for (const field of searchFields) {
+      if (field.key === sourceField) {
+        continue;
+      }
       const value = next[field.key];
       if (value === undefined || value === '') {
         continue;
@@ -509,6 +530,12 @@ export default function EntityPage({
     setDraft({});
     setKeyword('');
     applyFilters({}, '');
+  };
+
+  /** 来源切换立即重查；其他条件保留，页码由 search 回到 1 */
+  const changeSource = (sourceId: string) => {
+    setActiveSourceId(sourceId);
+    applyFilters(draft, keyword, sourceId);
   };
 
   /** 固定条件本身变了（如主从页切到另一条消息）：保留当前筛选，但按新条件重查 */
@@ -538,6 +565,10 @@ export default function EntityPage({
     setEditing(null);
     form.resetFields();
     applyFormValues(toFormValues(formFields, null));
+    // 在某个来源下新增时默认挂该来源；用户仍可在表单里改，避免误挂到别处
+    if (sourceField && activeSourceId) {
+      form.setFieldValue(sourceField, activeSourceId);
+    }
     setFormOpen(true);
   };
 
@@ -1109,6 +1140,9 @@ export default function EntityPage({
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      {sourceField && (
+        <SourceTabs sources={eventSources} value={activeSourceId} onChange={changeSource} />
+      )}
       <Card variant="borderless">
         {/*
           条件与「查询 / 重置 / 新增」同一行：条件区可伸缩占满左侧，按钮组靠右。

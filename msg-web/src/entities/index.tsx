@@ -209,6 +209,11 @@ export interface EntityConfig {
    * 投递记录这类「一直在追加」的表必须倒序，否则默认看到的是最旧的一批。
    */
   defaultOrderBy?: string;
+  /**
+   * 按事件来源分 tab 的字段名（如 `eventSourceId`）。
+   * 只有 VO 自带来源外键的表才填；通过别的实体间接关联来源的表在专用页里处理。
+   */
+  sourceField?: string;
   /** 表格里是否展示主键（雪花ID 很长，默认不展示） */
   showId?: boolean;
   /**
@@ -372,6 +377,7 @@ const message: EntityConfig = {
   desc: '一个事件编码对应一条消息定义：模板决定最终文案，目标决定发给谁',
   icon: <MessageOutlined />,
   group: 'definition',
+  sourceField: 'eventSourceId',
   hideUpdateTime: true,
   modalWidth: 820,
   fields: [
@@ -555,6 +561,7 @@ const delivery: EntityConfig = {
     [row.title, row.eventCode].filter((part) => typeof part === 'string' && part).join(' · ') || String(row.id),
   // 投递记录只增不减，默认按更新时间倒序：刷新后最上面一条就是刚动过的那条
   defaultOrderBy: 'update_ms:desc',
+  sourceField: 'eventSourceId',
   fields: [
     // 标题 / 事件编码 / 业务编号 只展示不参与筛选：它们要么是自由文本，要么是长数字，
     // 精确等值匹配在投递记录上没什么用（模糊搜索走「关键字」，模糊不到就去投递目标里下钻）

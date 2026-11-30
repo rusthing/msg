@@ -32,11 +32,14 @@ import { crudOf } from '../api/crud';
 import type { DirectoryBundle, DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
 import { ManagedPicker } from '../components/ManagedPicker';
+import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
+import { useEventSources } from '../hooks/useEventSources';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { errorMessage, formatMs, shortId } from '../utils/format';
 
 const targetApi = crudOf('/msg/message-target');
+const targetSearchApi = crudOf('/msg/message-target/search');
 const bindingApi = crudOf('/msg/message-target-channel');
 const messageApi = crudOf('/msg/message');
 const categoryApi = crudOf('/msg/target-category');
@@ -79,6 +82,8 @@ function labelOfChannel(row: Row): string {
 export default function MessageTargetPage() {
   const { message, modal } = AntdApp.useApp();
   const [form] = Form.useForm<TargetFormValues>();
+  const { sources } = useEventSources();
+  const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
 
   const [messages, setMessages] = useState<Row[]>([]);
   const [categories, setCategories] = useState<Row[]>([]);
@@ -93,8 +98,29 @@ export default function MessageTargetPage() {
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
 
-  const fetchPage = useCallback((params: Record<string, string | number | boolean | null | undefined>) =>
-    targetApi.page(params), []);
+  /** 目标没有来源列：按目标关联的消息把来源条件翻译成 messageId 列表条件 */
+  const fetchPage = useCallback(
+    (params: Record<string, string | number | boolean | null | undefined>) => {
+      if (!activeSourceId) {
+        return targetApi.page(params);
+      }
+      const ids = messages
+        .filter((row) => String(row.eventSourceId) === activeSourceId)
+        .map((row) => String(row.id));
+      if (!ids.length) {
+        return targetSearchApi.page({ ...params, 'message_id-op': 'af' });
+      }
+      const scoped: Record<string, string | number | boolean | null | undefined> = {
+        ...params,
+        'message_id-op': 'il',
+      };
+      ids.forEach((id, index) => {
+        scoped[`message_id-${index}`] = id;
+      });
+      return targetSearchApi.page(scoped);
+    },
+    [activeSourceId, messages],
+  );
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<Row>(fetchPage);
 
@@ -147,6 +173,15 @@ export default function MessageTargetPage() {
     return map;
   }, [messages]);
 
+  /** 当前来源下的消息：既是页签过滤条件，也是新增时可选的消息范围 */
+  const sourceMessages = useMemo(
+    () =>
+      activeSourceId
+        ? messages.filter((row) => String(row.eventSourceId) === activeSourceId)
+        : messages,
+    [activeSourceId, messages],
+  );
+
   const categoryRows = useMemo(() => {
     const map = new Map<string, Row>();
     for (const row of categories) {
@@ -198,8 +233,8 @@ export default function MessageTargetPage() {
 
   const channelBundle = useMemo(() => toBundle(channels, labelOfChannel), [channels]);
   const messageBundle = useMemo(
-    () => toBundle(messages, (row) => String(row.name || row.eventCode || shortId(row.id))),
-    [messages],
+    () => toBundle(sourceMessages, (row) => String(row.name || row.eventCode || shortId(row.id))),
+    [sourceMessages],
   );
   const messageOptions = messageBundle.entries.map((entry) => ({ value: entry.id, label: entry.label }));
   const categoryOptions = categories.map((row) => ({
@@ -228,11 +263,42 @@ export default function MessageTargetPage() {
     search({});
   };
 
+  /** 切换来源后：清掉不属于该来源的消息筛选，并按新来源重查 */
+  const changeSource = (sourceId: string) => {
+    const next = { ...draft };
+    if (
+      sourceId &&
+      next.messageId &&
+      !messages.some(
+        (row) => String(row.id) === next.messageId && String(row.eventSourceId) === sourceId,
+      )
+    ) {
+      next.messageId = undefined;
+    }
+    setDraft(next);
+    setActiveSourceId(sourceId);
+    applyFilters(next);
+  };
+
+  /** 消息列表异步到达后，来源条件才完整，需要按同一份筛选重查一次 */
+  useEffect(() => {
+    applyFilters(draft);
+    // 只关心来源与消息字典的变化；applyFilters/draft 每次渲染都是新的
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSourceId, messages]);
+
   const openAdd = () => {
     setEditing(null);
     form.resetFields();
     lastCategory.current = undefined;
-    form.setFieldsValue({ targetId: '', channelIds: [] });
+    form.setFieldsValue({
+      targetId: '',
+      channelIds: [],
+      // 来源下只有一条消息时直接选中，多条时让用户在受限列表里挑
+      ...(activeSourceId && sourceMessages.length === 1
+        ? { messageId: String(sourceMessages[0].id) }
+        : {}),
+    });
     setFormOpen(true);
   };
 
@@ -382,7 +448,7 @@ export default function MessageTargetPage() {
       ) : !subjectSource ? (
         <Input allowClear maxLength={100} placeholder="留空表示该类别下的全部目标" />
       ) : directory.error ? (
-        <Input allowClear maxLength={100} placeholder="目录加载失败，请手动填写 ID" />
+        <Input allowClear maxLength={100} placeholder="目录加载失败，请手动填写编号" />
       ) : (
         <ManagedPicker
           bundle={directory.bundle}
@@ -399,6 +465,7 @@ export default function MessageTargetPage() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <SourceTabs sources={sources} value={activeSourceId} onChange={changeSource} />
       <Card variant="borderless">
         <Space wrap align="center">
           <Select
