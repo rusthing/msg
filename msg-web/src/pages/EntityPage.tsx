@@ -621,7 +621,7 @@ export default function EntityPage({
   const handleDelete = (record: MsgRow) => {
     modal.confirm({
       title: `删除这条${config.name}？`,
-      content: '删除后不可恢复；被其他表引用时服务端会拒绝删除，请先处理引用它的记录。',
+      content: '删除后不可恢复；如果还有其他记录在引用它，删除会被阻止，请先处理这些记录。',
       okText: '删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
