@@ -85,6 +85,8 @@ async function request<T>(
   try {
     response = await fetch(url, {
       method,
+      // 认证走 adm 下发的 HttpOnly Cookie，浏览器只在带凭据时才会自动附带
+      credentials: "include",
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(),
