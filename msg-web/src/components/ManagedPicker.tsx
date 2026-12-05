@@ -106,12 +106,19 @@ export function ManagedPicker({
   const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
 
   const current = value === undefined || value === null ? '' : String(value);
+  // 已保存的目标即使后来被停用，触发器上仍要显示它的名字；候选列表则只给启用项。
   const selected = useMemo(() => bundle.entries.find((entry) => entry.id === current), [bundle.entries, current]);
+  /** 停用主体只在其维护页可见：候选列表与左树都不出现，不能再被选为消息目标。 */
+  const selectableEntries = useMemo(
+    () => bundle.entries.filter((entry) => entry.enabled !== false),
+    [bundle.entries],
+  );
 
-  /** 领域 tab 收窄后的左树；未选领域时保持全量。 */
+  /** 领域 tab 收窄后的左树；未选领域时保持全量。停用组织节点不进入左树。 */
   const realmTree = useMemo(() => {
-    if (!activeRealm || !bundle.realmsByTree) return bundle.tree;
-    return bundle.tree.filter((node) => bundle.realmsByTree?.get(node.id)?.includes(activeRealm));
+    const tree = bundle.tree.filter((node) => !node.disabled);
+    if (!activeRealm || !bundle.realmsByTree) return tree;
+    return tree.filter((node) => bundle.realmsByTree?.get(node.id)?.includes(activeRealm));
   }, [activeRealm, bundle.realmsByTree, bundle.tree]);
 
   const allowedGroups = useMemo(() => {
@@ -121,7 +128,7 @@ export function ManagedPicker({
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return bundle.entries.filter((entry) => {
+    return selectableEntries.filter((entry) => {
       if (activeRealm && !bundle.realmsByEntry?.get(entry.id)?.includes(activeRealm)) return false;
       if (allowedGroups) {
         const groups = bundle.groupsByEntry.get(entry.id) ?? [];
@@ -132,7 +139,7 @@ export function ManagedPicker({
         .filter(Boolean)
         .some((text) => String(text).toLowerCase().includes(keyword));
     });
-  }, [activeRealm, allowedGroups, bundle, query]);
+  }, [activeRealm, allowedGroups, bundle, query, selectableEntries]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -178,7 +185,7 @@ export function ManagedPicker({
     if (focusTrigger) triggerRef.current?.focus();
   };
   const choose = (entry: DirectoryEntry) => {
-    // 停用项可见但不可选，避免把消息目标指向已停用的账号/组织。
+    // 停用项不在候选列表里；这里再拦一次，避免把消息目标指向已停用的账号/组织。
     if (entry.enabled === false) return;
     onChange?.(entry.id);
     closePanel(true);
@@ -324,7 +331,7 @@ export function ManagedPicker({
               <div className="msgp-head">
                 <span className="msgp-head-title">{title}</span>
                 <span className="msgp-head-count">
-                  {loading ? '加载中…' : `${filtered.length} / ${bundle.entries.length}`}
+                  {loading ? '加载中…' : `${filtered.length} / ${selectableEntries.length}`}
                 </span>
               </div>
 
@@ -357,7 +364,7 @@ export function ManagedPicker({
               ) : null}
 
               <div className="msgp-body">
-                {bundle.tree.length > 0 ? (
+                {realmTree.length > 0 || bundle.tree.length > 0 ? (
                   <aside className="msgp-tree">
                     <div className="msgp-tree-search">
                       <SearchOutlined />
@@ -435,7 +442,6 @@ export function ManagedPicker({
                             {nameLabel ?? (kind === 'org' ? '组织' : kind === 'role' ? '角色' : kind === 'user' ? '用户' : '名称')}
                           </th>
                           <th className="msgp-col-id">{kind === 'org' ? '编码' : '标识'}</th>
-                          <th className="msgp-col-status">状态</th>
                           <th className="msgp-col-check" />
                         </tr>
                       </thead>
@@ -450,11 +456,6 @@ export function ManagedPicker({
                             >
                               <td>{nameCell(entry)}</td>
                               <td className="msgp-col-id">{idCell(entry)}</td>
-                              <td className="msgp-col-status">
-                                <span className={`msgp-status${entry.enabled === false ? ' is-off' : ''}`}>
-                                  {entry.enabled === false ? '停用' : '启用'}
-                                </span>
-                              </td>
                               <td className="msgp-col-check">
                                 {active ? <CheckOutlined className="msgp-check" /> : null}
                               </td>

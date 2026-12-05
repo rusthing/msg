@@ -945,10 +945,6 @@ html[data-embed='1'] .msg-header {
   width: 150px;
 }
 
-.msgp-col-status {
-  width: 64px;
-}
-
 .msgp-col-check {
   width: 30px;
   text-align: center;
