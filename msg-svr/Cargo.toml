@@ -52,6 +52,11 @@ futures = { workspace = true }
 # default-features = false 覆盖；这里按版本直接声明，`cargo build -p msg-svr`
 # 的构建单元里不含 msg-api-client，不会发生特性统一。
 reqwest = { version = "0.13.5", default-features = false }
+# SMTP 走 rustls：465 隐式 TLS 与 587 STARTTLS 都要支持。webpki-roots 把根证书编进
+# 二进制，避免 musl 静态产物在不同宿主机上找不到 CA 文件。
+rustls = "0.23"
+tokio-rustls = "0.26"
+webpki-roots = "0.26"
 
 [build-dependencies]
 openssl = { version = "0.10.81", features = ["vendored"] }

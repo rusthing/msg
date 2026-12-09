@@ -2,14 +2,16 @@
 //!
 //! ## 为什么不引第三方 SMTP 库
 //!
-//! `lettre` 这类库默认带 TLS，而本项目的 musl 静态交叉编译对 TLS 栈极不友好
-//! （reqwest 那次已经付过一次学费：aws-lc-rs 要 cmake/nasm，openssl 要 vendored）。
-//! 内网邮件网关通常是 25 端口的明文 SMTP，加认证也就是 `AUTH PLAIN` / `AUTH LOGIN`。
-//! 所以这里直接按 RFC 5321 写一个最小会话：`EHLO` → 认证 → `MAIL FROM` → `RCPT TO`
-//! → `DATA` → `QUIT`，零新增依赖。
+//! 这里按 RFC 5321 写一个最小会话：`EHLO` → 认证 → `MAIL FROM` → `RCPT TO`
+//! → `DATA` → `QUIT`，不引 SMTP 库。两种加密方式都支持：
 //!
-//! 代价是**不支持 STARTTLS/465 隐式 TLS**：`options.requireTls = true` 会直接失败并
-//! 说明原因，而不是悄悄用明文把邮件发出去。
+//! - **465 隐式 TLS**：连上就握手，全程 TLS；
+//! - **STARTTLS（587/25）**：先明文 `EHLO`，服务器宣告 `STARTTLS` 后升级，
+//!   再发一次 `EHLO`（RFC 3207：升级后能力表失效，AUTH 常常这时才出现）。
+//!
+//! `requireTls = true` 表示必须加密：服务器不宣告 STARTTLS 就明确失败，不降级成明文；
+//! `false` 表示「有 STARTTLS 就升级、没有就继续明文」，兼容内网 25 端口中继。
+//! TLS 用 rustls + 编进二进制的 Mozilla 根证书，不依赖宿主机的 CA 文件。
 //!
 //! ## options 结构
 //!
@@ -51,13 +53,16 @@ use async_trait::async_trait;
 use chrono::Utc;
 use msg_api::cst::ChannelCode;
 use msg_api::msg::DeliveryMsg;
+use rustls::pki_types::ServerName;
+use rustls::{ClientConfig, RootCertStore};
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::time::timeout;
+use tokio_rustls::TlsConnector;
 use tracing::{debug, error, warn};
 
 /// 默认单次会话预算（毫秒）
@@ -125,22 +130,6 @@ impl ChannelSender for EmailSender {
             );
         }
 
-        if options.require_tls {
-            return SendOutcome::Failed(
-                "邮件渠道要求 TLS，但当前构建未启用 TLS 特性（内网明文 SMTP 请把 requireTls 置 false）"
-                    .to_string(),
-            );
-        }
-
-        // 465 是隐式 TLS 端口：不加密地连上去，网关要么直接断开、要么等 TLS 握手到超时。
-        // 这种配置错误必须在连接前就说清楚，别让它表现为「邮件发送超时」。
-        if options.smtp_port == 465 {
-            return SendOutcome::Failed(
-                "邮件渠道端口 465 需要隐式 TLS，当前构建不支持；请改用明文端口（常见 25 或 587，且不启用 STARTTLS）"
-                    .to_string(),
-            );
-        }
-
         let message = build_message(&options, task, to);
         let budget = Duration::from_millis(options.timeout_ms.max(1_000));
 
@@ -201,7 +190,8 @@ struct EmailOptions {
     body_template: String,
     /// 单次会话超时（毫秒）
     timeout_ms: u64,
-    /// 是否要求 TLS——当前构建不支持，置 true 会直接失败
+    /// true = 必须加密（465 隐式 TLS 或 STARTTLS），服务器不支持就失败；
+    /// false = 有 STARTTLS 就升级，没有则继续明文（兼容内网中继）
     require_tls: bool,
 }
 
@@ -376,8 +366,9 @@ fn is_email(address: &str) -> bool {
 
 /// # 与 SMTP 服务器完成一次投递
 ///
-/// 只做明文会话：`220` → `EHLO` → 可选认证 → `MAIL FROM` → `RCPT TO` → `DATA` → `QUIT`。
-/// 每个非预期应答都带上 RFC 要求的完整文本，方便运维判断是「账号错」还是「被反垃圾拦了」。
+/// `220` → `EHLO` →（465 隐式 TLS / 587 STARTTLS 升级后重发 `EHLO`）→ 可选认证
+/// → `MAIL FROM` → `RCPT TO` → `DATA` → `QUIT`。每个非预期应答都带上服务器原文，
+/// 方便运维判断是「账号错」还是「被反垃圾拦了」。
 async fn deliver(options: &EmailOptions, to: &str, message: &str) -> Result<String, String> {
     let host = options.smtp_host.trim();
     let port = if options.smtp_port == 0 {
@@ -390,11 +381,7 @@ async fn deliver(options: &EmailOptions, to: &str, message: &str) -> Result<Stri
         .await
         .map_err(|e| format!("连接 {host}:{port} 失败: {e}"))?;
     let _ = stream.set_nodelay(true);
-    let (read_half, write_half) = stream.into_split();
-    let mut session = Session {
-        reader: BufReader::new(read_half),
-        writer: write_half,
-    };
+    let mut session = Session::new(Box::new(stream));
 
     expect(&mut session, 220, "服务器问候").await?;
 
@@ -403,7 +390,26 @@ async fn deliver(options: &EmailOptions, to: &str, message: &str) -> Result<Stri
     } else {
         options.from_address.trim()
     });
-    let capabilities = session.command(&format!("EHLO {helo_name}"), 250).await?;
+    let mut capabilities = session.command(&format!("EHLO {helo_name}"), 250).await?;
+
+    // 465 是隐式 TLS：没有明文 SMTP 阶段，连上就握手。
+    if port == 465 {
+        session.upgrade(host).await?;
+        capabilities = session.command(&format!("EHLO {helo_name}"), 250).await?;
+    } else {
+        let offers_starttls = capabilities.to_uppercase().contains("STARTTLS");
+        if options.require_tls && !offers_starttls {
+            return Err(format!(
+                "{host}:{port} 未宣告 STARTTLS，requireTls=true 不允许明文投递"
+            ));
+        }
+        if offers_starttls {
+            session.command("STARTTLS", 220).await?;
+            session.upgrade(host).await?;
+            // RFC 3207：升级后之前的 EHLO 能力作废，必须重发；AUTH 常常这时才宣告。
+            capabilities = session.command(&format!("EHLO {helo_name}"), 250).await?;
+        }
+    }
 
     if !options.username.trim().is_empty() {
         authenticate(&mut session, options, &capabilities).await?;
@@ -426,17 +432,20 @@ async fn deliver(options: &EmailOptions, to: &str, message: &str) -> Result<Stri
     let _ = data_reply;
 
     session
-        .writer
+        .io()
+        .get_mut()
         .write_all(message.as_bytes())
         .await
         .map_err(|e| format!("写入邮件正文失败: {e}"))?;
     session
-        .writer
+        .io()
+        .get_mut()
         .write_all(b".\r\n")
         .await
         .map_err(|e| format!("写入正文结束符失败: {e}"))?;
     session
-        .writer
+        .io()
+        .get_mut()
         .flush()
         .await
         .map_err(|e| format!("刷新写缓冲失败: {e}"))?;
@@ -451,10 +460,57 @@ async fn deliver(options: &EmailOptions, to: &str, message: &str) -> Result<Stri
     Ok(queued.text)
 }
 
-/// 单次 SMTP 会话的两半
+/// 明文与 TLS 共用的流：STARTTLS 升级时把旧流取出来交给 rustls。
+trait SmtpIo: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> SmtpIo for T {}
+
+/// 单次 SMTP 会话。`Option` 是为了升级时把底层流 take 出来。
 struct Session {
-    reader: BufReader<OwnedReadHalf>,
-    writer: OwnedWriteHalf,
+    io: Option<BufReader<Box<dyn SmtpIo>>>,
+}
+
+impl Session {
+    fn new(stream: Box<dyn SmtpIo>) -> Self {
+        Self {
+            io: Some(BufReader::new(stream)),
+        }
+    }
+
+    fn io(&mut self) -> &mut BufReader<Box<dyn SmtpIo>> {
+        self.io
+            .as_mut()
+            .expect("SMTP 会话流在 TLS 升级时被取走后未放回")
+    }
+
+    /// 把当前连接升级成 TLS（465 是连上就握手；STARTTLS 是收到 220 之后）
+    async fn upgrade(&mut self, host: &str) -> Result<(), String> {
+        static CRYPTO: OnceLock<()> = OnceLock::new();
+        CRYPTO.get_or_init(|| {
+            // 框架若已装过 provider，重复安装返回 Err，无害。
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        });
+
+        let mut roots = RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let config = ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = TlsConnector::from(Arc::new(config));
+        let name = ServerName::try_from(host.to_string())
+            .map_err(|e| format!("SMTP 主机名不能作为 TLS SNI: {host}: {e}"))?;
+
+        let plain = self
+            .io
+            .take()
+            .ok_or_else(|| "SMTP 会话流不存在，无法升级 TLS".to_string())?
+            .into_inner();
+        let tls = connector
+            .connect(name, plain)
+            .await
+            .map_err(|e| format!("TLS 握手失败（{host}）: {e}"))?;
+        self.io = Some(BufReader::new(Box::new(tls)));
+        Ok(())
+    }
 }
 
 /// 一条服务器应答
@@ -466,11 +522,13 @@ struct Reply {
 impl Session {
     /// 发一条命令并校验应答码
     async fn command(&mut self, line: &str, expected: u16) -> Result<String, String> {
-        self.writer
+        self.io()
+            .get_mut()
             .write_all(format!("{line}\r\n").as_bytes())
             .await
             .map_err(|e| format!("发送命令 `{line}` 失败: {e}"))?;
-        self.writer
+        self.io()
+            .get_mut()
             .flush()
             .await
             .map_err(|e| format!("刷新命令缓冲失败: {e}"))?;
@@ -479,11 +537,13 @@ impl Session {
 
     /// 发一条命令并接受多个合法应答码（`RCPT TO` 的 250/251 这类）
     async fn command_any(&mut self, line: &str, expected: &[u16]) -> Result<String, String> {
-        self.writer
+        self.io()
+            .get_mut()
             .write_all(format!("{line}\r\n").as_bytes())
             .await
             .map_err(|e| format!("发送命令 `{line}` 失败: {e}"))?;
-        self.writer
+        self.io()
+            .get_mut()
             .flush()
             .await
             .map_err(|e| format!("刷新命令缓冲失败: {e}"))?;
@@ -503,7 +563,7 @@ impl Session {
         loop {
             let mut line = String::new();
             let read = self
-                .reader
+                .io()
                 .read_line(&mut line)
                 .await
                 .map_err(|e| format!("读取服务器应答失败: {e}"))?;

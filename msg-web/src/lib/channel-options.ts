@@ -168,14 +168,14 @@ const SMS: ChannelOptionSchema = {
 const EMAIL: ChannelOptionSchema = {
   type: 'email',
   label: 'email',
-  desc: 'SMTP 直发明文邮件：当前构建不支持 STARTTLS / 465 隐式 TLS',
+  desc: 'SMTP 直发邮件：支持 465 隐式 TLS、587/25 的 STARTTLS（服务端宣告时自动升级）',
   fields: [
     {
       key: 'smtpHost',
       label: 'SMTP 主机',
       kind: 'text',
       placeholder: 'mail.example.com',
-      tip: '必填，留空时每次投递都会判失败',
+      tip: '必填，首尾空格会自动去掉；留空时每次投递都会判失败',
     },
     {
       key: 'smtpPort',
@@ -183,8 +183,8 @@ const EMAIL: ChannelOptionSchema = {
       kind: 'number',
       min: 1,
       max: 65535,
-      placeholder: '25',
-      tip: '常见 25 或 587（明文）；465 是隐式 TLS，配上去会直接判失败',
+      placeholder: '587',
+      tip: '25/587：先明文 EHLO，服务器宣告 STARTTLS 后升级；465：连上就走隐式 TLS',
     },
     { key: 'username', label: '认证账号', kind: 'text', placeholder: 'notice@example.com' },
     { key: 'password', label: '认证密码', kind: 'secret', placeholder: '留空表示不需要认证' },
@@ -219,7 +219,7 @@ const EMAIL: ChannelOptionSchema = {
       label: '要求 TLS',
       kind: 'bool',
       placeholder: '否',
-      tip: '当前构建没有 TLS 栈，打开后这条渠道的投递会直接失败（用来显式暴露配置错误）',
+      tip: '打开＝必须加密（465 或 STARTTLS），服务器不支持就失败不降级；关闭＝兼容内网明文中继',
     },
   ],
 };

@@ -2838,6 +2838,7 @@ dependencies = [
  "regex",
  "reqwest 0.13.5",
  "robotech",
+ "rustls",
  "sea-orm",
  "serde",
  "serde_json",
@@ -2845,12 +2846,14 @@ dependencies = [
  "sqlx",
  "strum",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "tracing",
  "typed-builder",
  "utoipa",
  "utoipa-swagger-ui",
  "validator",
+ "webpki-roots 0.26.11",
  "wheel-rs",
 ]
 
