@@ -58,15 +58,25 @@ use rustls::{ClientConfig, RootCertStore};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
+use tokio::sync::Mutex;
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tracing::{debug, error, warn};
 
 /// 默认单次会话预算（毫秒）
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
+
+/// 同一进程内两次邮件发送之间的最小间隔
+///
+/// QQ 邮箱对同一账号的并发登录敏感，一轮补发十几封时后面几封会拿到
+/// `535 Login fail`。串行 + 500ms 间隔把单副本的并发压到 1，补发不再成片失败。
+const MIN_SEND_GAP: Duration = Duration::from_millis(500);
+
+/// 邮件发送闸门：进程内串行，记录上一次发送结束的时刻
+static SEND_GATE: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
 /// SMTP 默认端口
 const DEFAULT_SMTP_PORT: u16 = 25;
@@ -133,7 +143,22 @@ impl ChannelSender for EmailSender {
         let message = build_message(&options, task, to);
         let budget = Duration::from_millis(options.timeout_ms.max(1_000));
 
-        match timeout(budget, deliver(&options, to, &message)).await {
+        // 同一账号的 SMTP 并发登录会被服务端直接拒（QQ 邮箱表现为 535 Login fail），
+        // 批量补发时会成片失败。这里按进程串行：每个副本同时只开一条 SMTP 连接，
+        // 且两次发送之间留最小间隔；多副本之间仍是并行的。
+        let gate = SEND_GATE.get_or_init(|| tokio::sync::Mutex::new(None));
+        let mut last_send_at = gate.lock().await;
+        if let Some(prev) = *last_send_at {
+            let elapsed = prev.elapsed();
+            if elapsed < MIN_SEND_GAP {
+                tokio::time::sleep(MIN_SEND_GAP - elapsed).await;
+            }
+        }
+        let result = timeout(budget, deliver(&options, to, &message)).await;
+        *last_send_at = Some(Instant::now());
+        drop(last_send_at);
+
+        match result {
             Ok(Ok(_)) => {
                 debug!(
                     "邮件已提交: to={}, event_code={}",

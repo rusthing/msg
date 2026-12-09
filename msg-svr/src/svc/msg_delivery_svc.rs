@@ -305,8 +305,10 @@ async fn plan_tasks(
                 channel_id: channel.channel_id.0,
                 channel_type: channel_vo.channel_type.clone(),
                 // 重投不再回查用户表：地址就用首次投递落库的那一份，
-                // 用户后来改了号也不影响「把这条消息再发一遍」的语义
-                address: channel.address.clone(),
+                // 用户后来改了号也不影响「把这条消息再发一遍」的语义。
+                // 落库的地址带渠道前缀（`email:xxx` / `sms:xxx`，见
+                // `SendOutcome::address`），发送器要的是裸地址，这里去掉。
+                address: channel.address.as_deref().map(strip_channel_prefix),
             });
         }
     }
@@ -399,4 +401,38 @@ fn build_task(delivery: &MsgDeliveryVo, item: &RedeliverTask) -> DeliveryMsg {
 /// 构造一个参数校验错误
 fn validation_error(code: &'static str, message: String) -> SvcError {
     SvcError::Validation(ValidationError::new(code).with_message(message.into()))
+}
+
+/// # 去掉落库地址上的渠道前缀
+///
+/// `msg_delivery_channel.address` 记的是 `<渠道类型>:<地址>`（邮件 / 短信发送器
+/// 回写时带上，见 `SendOutcome::address`）。重投要把地址交回发送器，发送器认的
+/// 是裸地址；大屏那种 `category:xxx` 没有前缀语义，原样返回。
+fn strip_channel_prefix(value: &str) -> String {
+    match value.split_once(':') {
+        Some((prefix, rest)) if matches!(prefix, "email" | "sms") && !rest.is_empty() => {
+            rest.to_string()
+        }
+        _ => value.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_channel_prefix;
+
+    #[test]
+    fn strip_email_and_sms_prefix() {
+        assert_eq!(strip_channel_prefix("email:nnzbz@qq.com"), "nnzbz@qq.com");
+        assert_eq!(strip_channel_prefix("sms:13800138000"), "13800138000");
+    }
+
+    #[test]
+    fn keep_address_without_channel_prefix() {
+        // 大屏按类别广播，`category:screen` 不是地址前缀
+        assert_eq!(strip_channel_prefix("category:screen"), "category:screen");
+        // 平台可能直接落了裸地址
+        assert_eq!(strip_channel_prefix("nnzbz@qq.com"), "nnzbz@qq.com");
+        assert_eq!(strip_channel_prefix("email:"), "email:");
+    }
 }

@@ -165,7 +165,11 @@ pub async fn record_with_note(
         let modify = MsgDeliveryChannelModifyDto {
             id: Some(U64(delivery_channel_id)),
             deliver_channel_status: Some(status),
-            address: Some(outcome.address()),
+            // 失败时 `outcome.address()` 是 `None`，这里必须保持「不修改」而不是
+            // 「写成 NULL」：地址是首次投递落库的落点，「再次投递」直接拿它重建
+            // 任务（见 `msg_delivery_svc::plan_tasks`）。失败一次就把地址抹掉，
+            // 这条渠道之后的重投全都会以「缺少收件地址」告终，连人工重投也救不回来。
+            address: outcome.address().map(Some),
             _current_user_id: U64(0),
             ..Default::default()
         };
