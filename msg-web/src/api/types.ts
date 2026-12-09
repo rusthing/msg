@@ -146,6 +146,12 @@ export interface MsgMessageTargetVo extends AuditFields {
   targetCategoryId: Id;
   /** 目标标识，空串表示该类别下的全部目标 */
   targetId: string;
+  /**
+   * 生效条件：JSON 对象原文，空串表示无条件生效。
+   *
+   * 键值必须全部出现在消息的 labels 里且相等，这条目标才参与投递。
+   */
+  matchLabels: string;
 }
 
 /** # 消息目标与渠道的绑定：投递渠道的唯一来源 */

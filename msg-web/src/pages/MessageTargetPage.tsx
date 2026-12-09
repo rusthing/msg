@@ -11,6 +11,7 @@
 
 import {
   App as AntdApp,
+  AutoComplete,
   Button,
   Card,
   Descriptions,
@@ -51,6 +52,69 @@ interface TargetFormValues {
   targetCategoryId?: string;
   targetId?: string;
   channelIds?: string[];
+  /** 生效条件：键值对，保存时拼成 JSON 写进 matchLabels */
+  conditions?: { key?: string; value?: string }[];
+}
+
+/** 常用的条件键：报警催办分流靠 policyCode，其余按需用 */
+const CONDITION_KEY_OPTIONS = [
+  { value: 'policyCode', label: 'policyCode（报警事件码）' },
+  { value: 'alertLevelId', label: 'alertLevelId（报警级别）' },
+  { value: 'timeoutKind', label: 'timeoutKind（催办类型）' },
+  { value: 'regionId', label: 'regionId（区域）' },
+  { value: 'locatorCode', label: 'locatorCode（定位卡）' },
+  { value: 'cardCode', label: 'cardCode（卡号）' },
+];
+
+/**
+ * 条件值的可选项：能枚举的就不让手输，写错一个字符就等于这条目标永远不命中。
+ *
+ * `policyCode` 取消息字典里已有的报警事件码，`timeoutKind` 固定两个值，其余自由填。
+ */
+function conditionValueOptions(
+  key: string,
+  messages: Row[],
+): { value: string; label: string }[] {
+  if (key === 'policyCode') {
+    return messages
+      .map((row) => String(row.eventCode ?? ''))
+      .filter((code) => code.startsWith('alarm.'))
+      .sort()
+      .map((code) => ({ value: code, label: code }));
+  }
+  if (key === 'timeoutKind') {
+    return [
+      { value: 'unconfirmed', label: 'unconfirmed（超时未确认）' },
+      { value: 'unhandled', label: 'unhandled（超时未处理）' },
+    ];
+  }
+  return [];
+}
+
+/** 把 `matchLabels` 原串解析回键值对；非法时 rows 为空并回报 invalid */
+function parseConditions(raw?: string): {
+  rows: { key?: string; value?: string }[];
+  invalid: boolean;
+} {
+  const text = String(raw ?? '').trim();
+  if (!text || text === '{}') {
+    return { rows: [], invalid: false };
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { rows: [], invalid: true };
+    }
+    return {
+      rows: Object.entries(parsed as Record<string, unknown>).map(([key, value]) => ({
+        key,
+        value: String(value),
+      })),
+      invalid: false,
+    };
+  } catch {
+    return { rows: [], invalid: true };
+  }
 }
 
 const SUBJECT_SOURCES: Record<string, DirectoryKind> = {
@@ -204,6 +268,8 @@ export default function MessageTargetPage() {
   );
 
   const watchedCategoryId = Form.useWatch('targetCategoryId', form);
+  /** 条件行要随输入实时重算可选项，必须用 useWatch 订阅，getFieldValue 不会触发重渲染 */
+  const watchedConditions = Form.useWatch('conditions', form) as TargetFormValues['conditions'];
   const categoryRow = categoryRows.get(String(watchedCategoryId ?? ''));
   const categoryCode = String(categoryRow?.code ?? '');
   const subjectSource = SUBJECT_SOURCES[categoryCode];
@@ -294,6 +360,7 @@ export default function MessageTargetPage() {
     form.setFieldsValue({
       targetId: '',
       channelIds: [],
+      conditions: [],
       // 来源下只有一条消息时直接选中，多条时让用户在受限列表里挑
       ...(activeSourceId && sourceMessages.length === 1
         ? { messageId: String(sourceMessages[0].id) }
@@ -305,11 +372,16 @@ export default function MessageTargetPage() {
   const openEdit = (row: Row) => {
     setEditing(row);
     form.resetFields();
+    const parsed = parseConditions(String(row.matchLabels ?? ''));
+    if (parsed.invalid) {
+      message.warning('这条目标原有的生效条件无法解析，保存前请重新填写，否则条件会被清空');
+    }
     form.setFieldsValue({
       messageId: String(row.messageId),
       targetCategoryId: String(row.targetCategoryId),
       targetId: String(row.targetId ?? ''),
       channelIds: channelsByTarget.get(String(row.id)) ?? [],
+      conditions: parsed.rows,
     });
     setFormOpen(true);
   };
@@ -321,10 +393,26 @@ export default function MessageTargetPage() {
       message.error('请至少绑定一个渠道');
       return;
     }
+    // 条件：键值对拼成 JSON；空键的行直接忽略，重复键必须报错——
+    // JSON 里的重复键是后者覆盖前者，静默丢一条就是「目标永远不命中」。
+    const conditionMap: Record<string, string> = {};
+    for (const row of values.conditions ?? []) {
+      const key = String(row?.key ?? '').trim();
+      if (!key) {
+        continue;
+      }
+      if (key in conditionMap) {
+        message.error(`生效条件的键重复：${key}`);
+        return;
+      }
+      conditionMap[key] = String(row.value ?? '').trim();
+    }
+    const matchLabels = Object.keys(conditionMap).length ? JSON.stringify(conditionMap) : '';
     const body: Record<string, unknown> = {
       messageId: String(values.messageId),
       targetCategoryId: String(values.targetCategoryId),
       targetId: values.targetId ?? '',
+      matchLabels,
       channelIds,
     };
     if (editing) {
@@ -394,6 +482,26 @@ export default function MessageTargetPage() {
       width: 180,
       render: (value: string) =>
         value ? <Typography.Text className="msg-mono">{value}</Typography.Text> : <Tag>全部目标</Tag>,
+    },
+    {
+      title: '生效条件',
+      dataIndex: 'matchLabels',
+      width: 260,
+      render: (value: string) => {
+        const { rows } = parseConditions(value);
+        if (!rows.length) {
+          return <Typography.Text type="secondary">无条件</Typography.Text>;
+        }
+        return (
+          <Space size={[4, 4]} wrap>
+            {rows.map((row) => (
+              <Tag key={row.key} color="geekblue">
+                {row.key}={row.value}
+              </Tag>
+            ))}
+          </Space>
+        );
+      },
     },
     {
       title: '渠道',
@@ -539,7 +647,7 @@ export default function MessageTargetPage() {
           columns={columns}
           dataSource={data.list}
           tableLayout="fixed"
-          scroll={{ x: 1110 }}
+          scroll={{ x: 1370 }}
           pagination={{
             current: pageNum,
             pageSize,
@@ -591,6 +699,64 @@ export default function MessageTargetPage() {
             />
           </Form.Item>
           {subjectField}
+          <Form.List name="conditions">
+            {(fields, { add, remove }) => (
+              <Form.Item
+                label="生效条件"
+                extra="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的催办发应急队、聚集的催办发值班经理"
+              >
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  {fields.map((field) => {
+                    const currentKey = String(
+                      watchedConditions?.[field.name]?.key ?? '',
+                    );
+                    return (
+                      <Space key={field.key} align="start" style={{ width: '100%' }}>
+                        <Form.Item
+                          name={[field.name, 'key']}
+                          noStyle
+                          rules={[{ required: true, message: '请填写条件键' }]}
+                        >
+                          <AutoComplete
+                            style={{ width: 200 }}
+                            placeholder="键，如 policyCode"
+                            options={CONDITION_KEY_OPTIONS}
+                            filterOption={(input, option) =>
+                              String(option?.value ?? '')
+                                .toLowerCase()
+                                .includes(input.toLowerCase())
+                            }
+                          />
+                        </Form.Item>
+                        <Form.Item
+                          name={[field.name, 'value']}
+                          noStyle
+                          rules={[{ required: true, message: '请填写条件值' }]}
+                        >
+                          <AutoComplete
+                            style={{ width: 240 }}
+                            placeholder="值"
+                            options={conditionValueOptions(currentKey, messages)}
+                          />
+                        </Form.Item>
+                        <Button type="text" danger onClick={() => remove(field.name)}>
+                          删除
+                        </Button>
+                      </Space>
+                    );
+                  })}
+                  <Button
+                    type="dashed"
+                    block
+                    icon={<PlusOutlined />}
+                    onClick={() => add({ key: '', value: '' })}
+                  >
+                    添加生效条件
+                  </Button>
+                </Space>
+              </Form.Item>
+            )}
+          </Form.List>
           <Form.Item
             name="channelIds"
             label="绑定渠道"
@@ -629,6 +795,23 @@ export default function MessageTargetPage() {
             </Descriptions.Item>
             <Descriptions.Item label="目标标识">
               {String(detail.targetId ?? '') || '全部目标'}
+            </Descriptions.Item>
+            <Descriptions.Item label="生效条件">
+              {(() => {
+                const { rows } = parseConditions(String(detail.matchLabels ?? ''));
+                if (!rows.length) {
+                  return '无条件生效';
+                }
+                return (
+                  <Space size={[4, 4]} wrap>
+                    {rows.map((row) => (
+                      <Tag key={row.key} color="geekblue">
+                        {row.key}={row.value}
+                      </Tag>
+                    ))}
+                  </Space>
+                );
+              })()}
             </Descriptions.Item>
             <Descriptions.Item label="渠道">
               <Space size={[4, 4]} wrap>
