@@ -909,12 +909,13 @@ create table msg_message_target (
    message_id           INT8                 not null,
    target_category_id   INT8                 not null,
    target_id            VARCHAR(100)         not null,
+   match_labels         VARCHAR(500)         not null,
    creater_id           INT8                 not null,
    create_ms            INT8                 not null,
    updater_id           INT8                 not null,
    update_ms            INT8                 not null,
    constraint PK_MSG_MESSAGE_TARGET primary key (id),
-   constraint AK_MESSAGE_ID_AND_TARGET_CATEGORY_ID_AND_TARGET_ID_MSG_MESSAGE_TARGET unique (message_id, target_category_id, target_id)
+   constraint AK_MESSAGE_ID_AND_TARGET_CATEGORY_ID_AND_TARGET_ID_AND_MATCH_LABELS_MSG_MESSAGE_TARGET unique (message_id, target_category_id, target_id, match_labels)
 );
 
 comment on table msg_message_target is
@@ -933,6 +934,12 @@ comment on column msg_message_target.target_id is
 '目标标识
 空串表示该类别下的全部目标（大屏动态接入，不逐个登记）
 @len 0..=100';
+
+comment on column msg_message_target.match_labels is
+'生效条件
+JSON 对象，键值必须全部在消息 labels 里出现且相等才生效；空串表示无条件生效
+用于同一条消息按事件码 / 级别 / 区域分流到不同目标
+@len 0..=500';
 
 comment on column msg_message_target.creater_id is
 '创建者ID';

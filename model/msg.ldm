@@ -3302,7 +3302,7 @@ DAT 1792733861</a:History>
 <o:Identifier Id="o120">
 <a:ObjectID>9C8631C1-EBAA-44B6-861D-54B41C065FB7</a:ObjectID>
 <a:Name>消息与目标类别与目标</a:Name>
-<a:Code>message_id_and_target_category_id_and_target_id</a:Code>
+<a:Code>message_id_and_target_category_id_and_target_id_and_match_labels</a:Code>
 <a:CreationDate>1790042377</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1790042453</a:ModificationDate>
@@ -3312,6 +3312,7 @@ DAT 1792733861</a:History>
 <o:EntityAttribute Ref="o121"/>
 <o:EntityAttribute Ref="o122"/>
 <o:EntityAttribute Ref="o123"/>
+<o:EntityAttribute Ref="o9803"/>
 </c:Identifier.Attributes>
 </o:Identifier>
 </c:Identifiers>
@@ -3418,6 +3419,23 @@ DAT 1792733861</a:History>
 <a:ModificationDate>1789982814</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:DataType>LI</a:DataType>
+<a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
+<a:GlobalObjectID/>
+</o:EntityAttribute>
+<o:EntityAttribute Id="o9803">
+<a:ObjectID>E54E1C74-4D39-4CE6-8410-3B89064A1076</a:ObjectID>
+<a:Name>生效条件</a:Name>
+<a:Code>match_labels</a:Code>
+<a:CreationDate>1796776000</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796776000</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>生效条件
+JSON 对象，键值必须全部在消息 labels 里出现且相等才生效；空串表示无条件生效
+用于同一条消息按事件码 / 级别 / 区域分流到不同目标
+@len 0..=500</a:Comment>
+<a:DataType>VA500</a:DataType>
+<a:Length>500</a:Length>
 <a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
 <a:GlobalObjectID/>
 </o:EntityAttribute>

@@ -7220,7 +7220,26 @@ DAT 1790046262</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
-</c:Columns>
+
+<o:Column Id="o9803">
+<a:ObjectID>92798768-D97E-421F-988B-81FAEE65A858</a:ObjectID>
+<a:Name>生效条件</a:Name>
+<a:Code>match_labels</a:Code>
+<a:CreationDate>1796776000</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796776000</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>生效条件
+JSON 对象，键值必须全部在消息 labels 里出现且相等才生效；空串表示无条件生效
+用于同一条消息按事件码 / 级别 / 区域分流到不同目标
+@len 0..=500</a:Comment>
+<a:History>ORG {E54E1C74-4D39-4CE6-8410-3B89064A1076}
+DAT 1796776000</a:History>
+<a:DataType>VARCHAR(500)</a:DataType>
+<a:Length>500</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+<a:GlobalObjectID/>
+</o:Column></c:Columns>
 <c:Keys>
 <o:Key Id="o179">
 <a:ObjectID>238F7075-464F-4C2B-A152-E2707524E6C8</a:ObjectID>
@@ -7240,7 +7259,7 @@ DAT 1790046262</a:History>
 <o:Key Id="o180">
 <a:ObjectID>F0122078-3554-472E-B2BD-F1D9D5E38119</a:ObjectID>
 <a:Name>消息与目标类别与目标</a:Name>
-<a:Code>message_id_and_target_category_id_and_target_id</a:Code>
+<a:Code>message_id_and_target_category_id_and_target_id_and_match_labels</a:Code>
 <a:CreationDate>1790046262</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1790046262</a:ModificationDate>
@@ -7252,7 +7271,8 @@ DAT 1790046262</a:History>
 <o:Column Ref="o172"/>
 <o:Column Ref="o173"/>
 <o:Column Ref="o174"/>
-</c:Key.Columns>
+
+<o:Column Ref="o9803"/></c:Key.Columns>
 </o:Key>
 </c:Keys>
 <c:Indexes>
@@ -7400,7 +7420,21 @@ DAT 1790046262</a:History>
 <o:Column Ref="o174"/>
 </c:Elements>
 </o:IndexColumn>
-</c:IndexColumns>
+
+<o:IndexColumn Id="o9804">
+<a:ObjectID>260CC2B6-8177-4239-AB29-DE8ED4E85DCF</a:ObjectID>
+<a:CreationDate>1796776000</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796776000</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o9803"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o9803"/>
+</c:Elements>
+</o:IndexColumn></c:IndexColumns>
 </o:Index>
 </c:Indexes>
 <c:PrimaryKey>

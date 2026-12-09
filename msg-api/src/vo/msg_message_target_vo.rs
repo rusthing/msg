@@ -10,6 +10,8 @@ pub struct MsgMessageTargetVo {
     pub target_category_id: u64,
     /// 目标标识（用户 / 角色 / 分组 / 大屏的业务标识），空串表示该类别下的全部目标
     pub target_id: String,
+    /// 生效条件（JSON 对象，空串表示无条件生效）
+    pub match_labels: String,
     /// 创建者ID
     pub creater_id: u64,
     /// 创建时间戳

@@ -194,6 +194,90 @@ pub struct TargetCategoryCache {
     pub target_keys: Option<String>,
 }
 
+/// # 目标的生效条件
+///
+/// `msg_message_target.match_labels` 是一个 JSON 对象，语义是「消息的 labels 必须
+/// 包含全部键值**且相等**」，这条目标才参与投递；空串表示无条件生效。
+///
+/// 用它把同一条消息分流到不同目标：报警的确认超时 / 处理超时只有两个固定事件码，
+/// 靠 `policyCode`（报警事件码）、`alertLevelId` 这些 labels 区分「哪个事件」，
+/// 而不是给每个事件再造一个事件码。
+///
+/// 三种形态分开表示而不是 `Option<map>`：写法非法必须**跳过**这条目标，绝不能退化
+/// 成无条件生效 —— 那会把本该只发给某个事件的目标变成全量投递，静默发错比不发更糟。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TargetCondition {
+    /// 无条件，永远生效
+    Any,
+    /// 全部键值都在 labels 里出现且相等才生效（键已排序，便于比较与展示）
+    Match(Vec<(String, String)>),
+    /// 写法非法，投递时跳过并记 Skipped
+    Invalid(String),
+}
+
+impl TargetCondition {
+    /// 从 `match_labels` 原串解析
+    ///
+    /// 值允许字符串、数字、布尔：运营在表单里填 `84` 比填 `"84"` 自然，而 labels
+    /// 里一律是字符串，比较前统一转成字符串。`{}` 与空串等价，都表示无条件。
+    pub fn parse(raw: &str) -> Self {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed == "{}" {
+            return Self::Any;
+        }
+        let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(trimmed)
+        else {
+            return Self::Invalid(raw.to_string());
+        };
+        if map.is_empty() {
+            return Self::Any;
+        }
+        let mut pairs = Vec::with_capacity(map.len());
+        for (key, value) in map {
+            if key.trim().is_empty() {
+                return Self::Invalid(format!("{raw}（存在空键）"));
+            }
+            let value = match value {
+                serde_json::Value::String(s) => s,
+                serde_json::Value::Number(n) => n.to_string(),
+                serde_json::Value::Bool(b) => b.to_string(),
+                other => {
+                    return Self::Invalid(format!("{raw}（键 {key} 的值不是标量: {other}）"));
+                }
+            };
+            pairs.push((key, value));
+        }
+        pairs.sort();
+        Self::Match(pairs)
+    }
+
+    /// 这组 labels 是否满足条件
+    ///
+    /// 非法条件恒为 `false`：宁可这条目标不投，也不能放宽成全量。
+    pub fn hit(&self, labels: &HashMap<String, String>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Match(pairs) => pairs
+                .iter()
+                .all(|(key, value)| labels.get(key).is_some_and(|actual| actual == value)),
+            Self::Invalid(_) => false,
+        }
+    }
+
+    /// 条件的可读描述（日志与 Skipped 原因用）
+    pub fn describe(&self) -> String {
+        match self {
+            Self::Any => "无条件".to_string(),
+            Self::Match(pairs) => pairs
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join(" 且 "),
+            Self::Invalid(raw) => format!("条件非法: {raw}"),
+        }
+    }
+}
+
 /// # 缓存的消息目标
 ///
 /// 直接内嵌所属类别，并把该目标要走的渠道组装好：只认
@@ -206,6 +290,13 @@ pub struct TargetCache {
     pub target_category: TargetCategoryCache,
     /// 目标标识；空串表示该目标类别下的全部目标（按类别广播）
     pub target_id: String,
+    /// 生效条件原串（`match_labels`），空串表示无条件生效。
+    ///
+    /// 原串单独留着：广播剔除要按「类别 + 同一份条件」判断，用解析后的结构反推
+    /// 会把 `{"a":1}` 与 `{"a":"1"}` 混成同一个。
+    pub match_labels: String,
+    /// 解析后的生效条件
+    pub condition: TargetCondition,
     /// 该目标要走的渠道列表（含完整配置，刷新时组装）
     ///
     /// 为空说明没有显式绑定（脏数据或绕过服务层直写），投递侧会报错跳过。
@@ -486,29 +577,43 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
                         link.target_id.clone(),
                     ));
                 }
+                let condition = TargetCondition::parse(&link.match_labels);
+                if let TargetCondition::Invalid(reason) = &condition {
+                    error!(
+                        "消息目标的生效条件写法非法，该目标不会参与投递: target_id={}, match_labels={:?}, reason={}",
+                        link.id.0, link.match_labels, reason
+                    );
+                }
+                let match_labels = link.match_labels.clone();
                 map.entry(link.message_id.0).or_default().push(TargetCache {
                     id: link.id.0,
                     target_category: tc.clone(),
                     target_id: link.target_id,
+                    match_labels,
+                    condition,
                     channels,
                 });
             }
         }
-        // 同一个类别下如果登记了广播（target_id 为空串），具体的那些目标就是多余的：
-        // 广播已经把该类别下的所有目标都覆盖了，留着只会让那几块屏收两遍。
-        // 在缓存里就地剔掉，投递侧不用再判断。
+        // 同一个类别、**同一份生效条件**下如果登记了广播（target_id 为空串），
+        // 具体的那些目标就是多余的：广播已经把该条件下的所有目标都覆盖了，
+        // 留着只会让那几块屏收两遍。
+        //
+        // 条件必须参与比较：一条「只在 SOS 时发给全部大屏」的条件广播，不能把
+        // 同一类别里「无条件发给某块指定屏」的目标剔掉，两者语义不同。
         for targets in map.values_mut() {
-            let broadcast_categories: HashSet<u64> = targets
+            let broadcast_keys: HashSet<(u64, String)> = targets
                 .iter()
                 .filter(|target| target.target_id == TARGET_ID_ALL)
-                .map(|target| target.target_category.id)
+                .map(|target| (target.target_category.id, target.match_labels.clone()))
                 .collect();
-            if broadcast_categories.is_empty() {
+            if broadcast_keys.is_empty() {
                 continue;
             }
             targets.retain(|target| {
                 target.target_id == TARGET_ID_ALL
-                    || !broadcast_categories.contains(&target.target_category.id)
+                    || !broadcast_keys
+                        .contains(&(target.target_category.id, target.match_labels.clone()))
             });
         }
         map

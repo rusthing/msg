@@ -31,7 +31,7 @@
 //! QueryDto 只支持等值条件，一条消息会退化成 N 次往返。这里直接走 SeaORM 的
 //! Entity 查询，全部批量，共 4～5 次往返。
 
-use crate::cache::{ChannelCache, MessageCache, TargetCache};
+use crate::cache::{ChannelCache, MessageCache, TargetCache, TargetCondition};
 use crate::mo::msg_org::Entity as OrgEntity;
 use crate::mo::msg_org_user::{Column as OrgUserCol, Entity as OrgUserEntity};
 use crate::mo::msg_person::{Column as PersonCol, Entity as PersonEntity};
@@ -161,6 +161,33 @@ where
 {
     let mut outcome = ExpandOutcome::default();
 
+    // ── 0. 生效条件筛选 ──
+    //
+    // 只保留条件被这组 labels 满足的目标：条件为空（Any）的永远生效，配了条件的
+    // 按「labels 是否包含全部键值」判断，写法非法的记 Skipped 并剔除。
+    // 未命中是正常配置（这条消息本来就不该发给它），不记 Skipped，否则每次投递
+    // 都会给无关的目标刷一条审计。
+    let active_targets: Vec<&TargetCache> = {
+        let mut active = Vec::with_capacity(msg.targets.len());
+        for target in &msg.targets {
+            match &target.condition {
+                TargetCondition::Invalid(_) => outcome.skipped.push(SkippedTarget {
+                    category_id: target.target_category.id,
+                    category_code: target.target_category.code.clone(),
+                    target_id: target.target_id.clone(),
+                    origin: Some(origin_of(&target.target_category.code, &target.target_id)),
+                    reason: format!(
+                        "生效条件写法非法，已跳过（{}）",
+                        target.condition.describe()
+                    ),
+                }),
+                condition if condition.hit(labels) => active.push(target),
+                _ => {}
+            }
+        }
+        active
+    };
+
     // 落人用的类别：优先借缓存里已有的 user 目标 ID，没有就用种子值
     let user_cat_id = msg
         .targets
@@ -174,9 +201,9 @@ where
     let mut hits: HashMap<u64, Hit<'_>> = HashMap::new();
 
     // ── 1. user 目标：target_id 就是用户 ID ──
-    for target in msg
-        .targets
+    for target in active_targets
         .iter()
+        .copied()
         .filter(|t| t.target_category.code == TC_USER)
     {
         match target.target_id.trim().parse::<u64>() {
@@ -201,9 +228,9 @@ where
     }
 
     // ── 2. role 目标：角色下的全部用户 ──
-    let role_targets: Vec<&TargetCache> = msg
-        .targets
+    let role_targets: Vec<&TargetCache> = active_targets
         .iter()
+        .copied()
         .filter(|t| t.target_category.code == TC_ROLE)
         .collect();
     if !role_targets.is_empty() {
@@ -298,9 +325,9 @@ where
     }
 
     // ── 3. org 目标：组织及其下级 ──
-    let org_targets: Vec<&TargetCache> = msg
-        .targets
+    let org_targets: Vec<&TargetCache> = active_targets
         .iter()
+        .copied()
         .filter(|t| t.target_category.code == TC_ORG)
         .collect();
     if !org_targets.is_empty() {
@@ -422,9 +449,9 @@ where
     //   `allow_broadcast=false` 的类别不接受空 target_id，直接记 Skipped——
     //   「哪类目标不能广播」由类别 owner 注册时声明，这里不做任何特例判断。
     let mut non_person_seen: HashMap<(u64, String), usize> = HashMap::new();
-    for target in msg
-        .targets
+    for target in active_targets
         .iter()
+        .copied()
         .filter(|t| !matches!(t.target_category.code.as_str(), TC_USER | TC_ROLE | TC_ORG))
     {
         let needs_address = target
@@ -828,6 +855,62 @@ mod tests {
         assert_eq!(AddressKind::of_channel("locator"), None);
         // 任何未登记的类型都不解析地址
         assert_eq!(AddressKind::of_channel("unknown"), None);
+    }
+
+    /// 生效条件：空串与 `{}` 都是无条件，永远命中
+    #[test]
+    fn condition_any_always_hits() {
+        let none = labels(&[]);
+        assert!(TargetCondition::parse("").hit(&none));
+        assert!(TargetCondition::parse("   ").hit(&none));
+        assert!(TargetCondition::parse("{}").hit(&none));
+    }
+
+    /// 生效条件：键值全部命中才生效，缺一个都不行
+    #[test]
+    fn condition_requires_all_pairs() {
+        let l = labels(&[
+            ("policyCode", "alarm.dtw.sos"),
+            ("timeoutKind", "unconfirmed"),
+        ]);
+        assert!(TargetCondition::parse(r#"{"policyCode":"alarm.dtw.sos"}"#).hit(&l));
+        // 别的报警事件不命中
+        assert!(!TargetCondition::parse(r#"{"policyCode":"alarm.dtw.gather"}"#).hit(&l));
+        // 多要求一个 labels 里没有的键 -> 不命中
+        assert!(
+            !TargetCondition::parse(r#"{"policyCode":"alarm.dtw.sos","alertLevelId":"84"}"#)
+                .hit(&l)
+        );
+    }
+
+    /// 生效条件：数字与布尔按字符串比较（运营填 84 与 labels 的 "84" 相等）
+    #[test]
+    fn condition_coerces_scalar_values() {
+        let l = labels(&[("alertLevelId", "84"), ("simulated", "true")]);
+        assert!(TargetCondition::parse(r#"{"alertLevelId":84}"#).hit(&l));
+        assert!(TargetCondition::parse(r#"{"simulated":true}"#).hit(&l));
+    }
+
+    /// 生效条件写法非法时必须不命中——退化成无条件会把该只发某个事件的目标变全量
+    #[test]
+    fn condition_invalid_never_hits() {
+        for raw in [
+            r#"{"a":}"#,
+            r#"[1,2]"#,
+            r#"{"a":{"b":1}}"#,
+            r#"{"":{"a":"1"}}"#,
+        ] {
+            let condition = TargetCondition::parse(raw);
+            assert!(
+                matches!(condition, TargetCondition::Invalid(_)),
+                "应判为非法: {raw}"
+            );
+            assert!(!condition.hit(&labels(&[])), "非法条件不能命中: {raw}");
+            assert!(
+                !condition.hit(&labels(&[("a", "1")])),
+                "非法条件不能命中: {raw}"
+            );
+        }
     }
 
     fn labels(pairs: &[(&str, &str)]) -> HashMap<String, String> {
