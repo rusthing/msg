@@ -21,13 +21,14 @@
  * 明细列表里带「模拟」标记。
  */
 
-import { Alert, Button, Card, Col, Row, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ReloadOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { crudOf } from '../api/crud';
 import type { QueryParams } from '../api/client';
 import type { MsgDeadLetterVo, MsgDeliveryVo } from '../api/types';
+import { SpecTable } from '../components/SpecTable';
 import StatusTag from '../components/StatusTag';
 import { deliverStatusDic } from '../dic';
 import { entityOf } from '../entities';
@@ -319,15 +320,17 @@ export default function Dashboard() {
             title="最近失败的投递"
             extra={<Link to="/delivery">全部</Link>}
           >
-            <Table<MsgDeliveryVo>
+            <SpecTable<MsgDeliveryVo>
+              pageKey="msg-dashboard-failed"
               rowKey="id"
-              size="small"
-              tableLayout="fixed"
+              fill={false}
+              seq={false}
+              tools={["refresh"]}
               loading={loading}
               columns={failedColumns}
               dataSource={data.failedList}
               pagination={false}
-              scroll={{ x: 526 }}
+              minWidth={526}
               locale={{ emptyText: error ? '加载失败，请重试' : '没有投递失败的记录' }}
             />
           </Card>
@@ -338,15 +341,17 @@ export default function Dashboard() {
             title="待处理死信"
             extra={<Link to="/dead-letter">全部</Link>}
           >
-            <Table<MsgDeadLetterVo>
+            <SpecTable<MsgDeadLetterVo>
+              pageKey="msg-dashboard-dead"
               rowKey="id"
-              size="small"
-              tableLayout="fixed"
+              fill={false}
+              seq={false}
+              tools={["refresh"]}
               loading={loading}
               columns={deadColumns}
               dataSource={data.deadList}
               pagination={false}
-              scroll={{ x: 480 }}
+              minWidth={480}
               locale={{ emptyText: error ? '加载失败，请重试' : '没有未处理的死信' }}
             />
           </Card>

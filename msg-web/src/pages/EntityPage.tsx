@@ -31,7 +31,6 @@ import {
   Select,
   Space,
   Switch,
-  Table,
   Tabs,
   Tag,
   Tooltip,
@@ -60,6 +59,7 @@ import type { EntitySelectOption } from '../components/EntitySelect';
 import { ManagedPicker } from '../components/ManagedPicker';
 import type { EntityConfig, FieldConfig, RowActionContext } from '../entities';
 import { dicOptions } from '../dic';
+import { SpecTable, type SpecSort } from '../components/SpecTable';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
@@ -407,6 +407,10 @@ export default function EntityPage({
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
 
   const [draft, setDraft] = useState<FilterDraft>({});
+  /** 列头三态排序（服务端 `_orderBy`）：null 表示用实体的默认排序 */
+  const [sort, setSort] = useState<SpecSort | null>(null);
+  /** 关键字是输入框，只有它需要防抖；下拉/开关类条件仍然即改即查 */
+  const keywordTimer = useRef<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MsgRow | null>(null);
@@ -500,13 +504,14 @@ export default function EntityPage({
     next: FilterDraft,
     nextKeyword: string,
     nextSourceId: string = activeSourceId,
+    nextSort: SpecSort | null = sort,
   ) => {
     const params: QueryParams = {
       // 固定条件始终跟着查询走，重置也删不掉（主从页的子表只属于当前主记录）
       ...fixedFilters,
       _keyword: nextKeyword.trim() || undefined,
-      // 排序跟着条件一起走：重置之后仍然是「最新的在最上面」
-      _orderBy: config.defaultOrderBy,
+      // 排序跟着条件一起走：用户点了列头就用点的那一列，否则用实体默认排序
+      _orderBy: nextSort ? `${nextSort.field}:${nextSort.dir}` : config.defaultOrderBy,
     };
     // 来源页签是顶层条件：切换后覆盖筛选区里的同名字段，避免两个来源互相打架
     if (sourceField) {
@@ -1139,7 +1144,7 @@ export default function EntityPage({
   );
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%', minHeight: 0 }}>
       {sourceField && (
         <SourceTabs sources={eventSources} value={activeSourceId} onChange={changeSource} />
       )}
@@ -1156,7 +1161,12 @@ export default function EntityPage({
               prefix={<SearchOutlined />}
               placeholder="关键字（模糊搜索）"
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setKeyword(next);
+                if (keywordTimer.current !== null) window.clearTimeout(keywordTimer.current);
+                keywordTimer.current = window.setTimeout(() => applyFilters(draft, next), 350);
+              }}
               onClear={() => {
                 setKeyword('');
                 applyFilters(draft, '');
@@ -1170,9 +1180,6 @@ export default function EntityPage({
             ))}
           </div>
           <div className="msg-toolbar-foot">
-            <Button type="primary" onClick={() => applyFilters(draft, keyword)}>
-              查询
-            </Button>
             <Button icon={<UndoOutlined />} onClick={resetFilters}>
               重置
             </Button>
@@ -1199,10 +1206,21 @@ export default function EntityPage({
         />
       )}
 
-      <Card variant="borderless" title={sectionTitle}>
-        <Table<MsgRow>
+      <Card
+        variant="borderless"
+        title={sectionTitle}
+        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+        styles={{ body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: 12 } }}
+      >
+        <SpecTable<MsgRow>
+          pageKey={`msg-${config.key}`}
+          sort={sort}
+          onSortChange={(next) => {
+            setSort(next);
+            applyFilters(draft, keyword, activeSourceId, next);
+          }}
+          onReload={reload}
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={data.list}
@@ -1233,8 +1251,7 @@ export default function EntityPage({
                 })
               : undefined
           }
-          tableLayout="fixed"
-          scroll={{ x: scrollX }}
+          minWidth={scrollX}
           pagination={{
             current: pageNum,
             pageSize,
@@ -1376,6 +1393,6 @@ export default function EntityPage({
           </Descriptions>
         )}
       </Drawer>
-    </Space>
+    </div>
   );
 }

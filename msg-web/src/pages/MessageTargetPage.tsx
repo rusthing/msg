@@ -20,7 +20,6 @@ import {
   Input,
   Select,
   Space,
-  Table,
   Tag,
   Tooltip,
   Typography,
@@ -36,6 +35,7 @@ import { ManagedPicker } from '../components/ManagedPicker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
+import { SpecTable, type SpecSort } from '../components/SpecTable';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { errorMessage, formatMs, shortId } from '../utils/format';
 
@@ -161,6 +161,8 @@ export default function MessageTargetPage() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
+  /** 列头三态排序：服务端 `_orderBy`，null 用默认「最近更新在前」 */
+  const [sort, setSort] = useState<SpecSort | null>(null);
 
   /** 目标没有来源列：按目标关联的消息把来源条件翻译成 messageId 列表条件 */
   const fetchPage = useCallback(
@@ -309,11 +311,12 @@ export default function MessageTargetPage() {
   }));
   const channelOptions = channelBundle.entries.map((entry) => ({ value: entry.id, label: entry.label }));
 
-  const applyFilters = (next: typeof draft) => {
+  const applyFilters = (next: typeof draft, nextSort = sort) => {
     search({
       messageId: next.messageId || undefined,
       targetCategoryId: next.targetCategoryId || undefined,
       targetId: next.targetId?.trim() || undefined,
+      _orderBy: nextSort ? `${nextSort.field}:${nextSort.dir}` : 'update_ms:desc',
     });
   };
 
@@ -326,7 +329,8 @@ export default function MessageTargetPage() {
 
   const resetFilters = () => {
     setDraft({});
-    search({});
+    setSort(null);
+    search({ _orderBy: 'update_ms:desc' });
   };
 
   /** 切换来源后：清掉不属于该来源的消息筛选，并按新来源重查 */
@@ -572,7 +576,7 @@ export default function MessageTargetPage() {
   );
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%', minHeight: 0 }}>
       <SourceTabs sources={sources} value={activeSourceId} onChange={changeSource} />
       <Card variant="borderless">
         <Space wrap align="center">
@@ -638,16 +642,23 @@ export default function MessageTargetPage() {
             新增消息目标
           </Button>
         }
+        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+        styles={{ body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: 12 } }}
       >
         {error && <Empty description={error.message} />}
-        <Table<Row>
+        <SpecTable<Row>
+          pageKey="msg-message-target"
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={data.list}
-          tableLayout="fixed"
-          scroll={{ x: 1370 }}
+          minWidth={1370}
+          onReload={reload}
+          sort={sort}
+          onSortChange={(next) => {
+            setSort(next);
+            applyFilters(draft, next);
+          }}
           pagination={{
             current: pageNum,
             pageSize,
@@ -831,6 +842,6 @@ export default function MessageTargetPage() {
           </Descriptions>
         )}
       </Drawer>
-    </Space>
+    </div>
   );
 }
