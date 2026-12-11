@@ -37,14 +37,14 @@ import {
   Typography,
 } from 'antd';
 import { Modal, Drawer } from '../lib/federated-overlay';
-import type { FormRule } from 'antd';
+import type { FormInstance, FormRule } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { crudOf } from '../api/crud';
-import type { QueryParams } from '../api/client';
+import { apiGetPage, type QueryParams } from '../api/client';
 import type { Row as MsgRow } from '../api/types';
 import BoolSwitch from '../components/BoolSwitch';
 import ChannelOptionsEditor from '../components/ChannelOptionsEditor';
@@ -153,7 +153,7 @@ function toSubmitBody(
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const field of fields) {
-    if (field.inForm === false) {
+    if (field.inForm === false || field.readOnly) {
       continue;
     }
     // 新增时状态字段保持缺省，让数据库的 DEFAULT 生效；用户改过才提交
@@ -288,6 +288,19 @@ function renderCell(
       return <span className="msg-mono msg-nowrap">{formatMs(value as string)}</span>;
     case 'bool':
       return value ? <Tag color="success">是</Tag> : <Tag>否</Tag>;
+    case 'color': {
+      const color = value === undefined || value === null ? '' : String(value);
+      if (!color) {
+        return EMPTY;
+      }
+      const valid = /^#[0-9a-fA-F]{6}$/.test(color);
+      return (
+        <Space size={6}>
+          {valid ? <span className="msg-color-swatch" style={{ backgroundColor: color }} /> : null}
+          <span className="msg-mono">{color}</span>
+        </Space>
+      );
+    }
     case 'dic':
       return <StatusTag dic={field.dic ?? []} value={value as number} />;
     case 'ref':
@@ -300,6 +313,9 @@ function renderCell(
     case 'jsonTemplate':
       return value ? <LongText value={String(value)} /> : EMPTY;
     case 'u64': {
+      if (value === undefined || value === null || value === '') {
+        return field.emptyLabel ?? EMPTY;
+      }
       const text = orDash(value as string);
       return (
         <Tooltip title={text}>
@@ -308,7 +324,7 @@ function renderCell(
       );
     }
     default:
-      if (value === '' && field.emptyLabel) {
+      if (field.emptyLabel && (value === undefined || value === null || value === '')) {
         return field.emptyLabel;
       }
       return orDash(value as string);
@@ -346,6 +362,123 @@ function renderDetailValue(
   return renderCell(field, record, refOptions);
 }
 
+/** 分类筛选的内部值：来源 ID + 稳定 code；仅用于在字典里定位节点，不会作为查询值提交。 */
+const CATEGORY_TOKEN_SEP = '\u001f';
+
+function categorySourceId(row: MsgRow): string {
+  return row.eventSourceId === undefined || row.eventSourceId === null ? '' : String(row.eventSourceId);
+}
+
+function categoryToken(row: MsgRow): string {
+  return `${categorySourceId(row)}${CATEGORY_TOKEN_SEP}${String(row.code ?? '')}`;
+}
+
+function parseCategoryToken(token: string): { sourceId: string; code: string } {
+  const at = token.indexOf(CATEGORY_TOKEN_SEP);
+  if (at < 0) {
+    return { sourceId: '', code: token };
+  }
+  return { sourceId: token.slice(0, at), code: token.slice(at + 1) };
+}
+
+interface CategoryFilterOption {
+  value: string;
+  label: string;
+}
+
+/** 来源 / 分类名称路径（带层级缩进），末尾附稳定 code，便于确认快照匹配值。 */
+function buildCategoryFilterOptions(
+  rows: MsgRow[],
+  sources: MsgRow[],
+  activeSourceId: string,
+): CategoryFilterOption[] {
+  const sourceNames = new Map(
+    sources.map((source) => [String(source.id), String(source.name || source.code || source.id)]),
+  );
+  const bySourceAndCode = new Map<string, MsgRow>();
+  for (const row of rows) {
+    const code = String(row.code ?? '');
+    if (code) {
+      bySourceAndCode.set(`${categorySourceId(row)}${CATEGORY_TOKEN_SEP}${code}`, row);
+    }
+  }
+
+  const pathNames = (row: MsgRow): string[] => {
+    const names: string[] = [];
+    let current: MsgRow | undefined = row;
+    const visited = new Set<string>();
+    while (current) {
+      const code = String(current.code ?? '');
+      const key = `${categorySourceId(current)}${CATEGORY_TOKEN_SEP}${code}`;
+      if (visited.has(key)) {
+        break;
+      }
+      visited.add(key);
+      names.unshift(String(current.name || code));
+      const parentCode: string = current.parentCode ? String(current.parentCode) : '';
+      current = parentCode
+        ? bySourceAndCode.get(`${categorySourceId(current)}${CATEGORY_TOKEN_SEP}${parentCode}`)
+        : undefined;
+    }
+    return names;
+  };
+
+  return rows
+    .filter((row) => {
+      const sourceId = categorySourceId(row);
+      // 全局兼容分类在「全部来源」下可选；进入具体来源后只看该来源的分类。
+      return !activeSourceId || sourceId === activeSourceId;
+    })
+    .map((row) => {
+      const sourceId = categorySourceId(row);
+      const sourceName = sourceId ? sourceNames.get(sourceId) ?? sourceId : '全局兼容';
+      const path = pathNames(row);
+      const depth = Math.max(0, path.length - 1);
+      const code = String(row.code ?? '');
+      return {
+        value: categoryToken(row),
+        label: `${sourceName} / ${'　'.repeat(depth)}${path.join(' / ')}（${code}）`,
+      };
+    })
+    .sort((left, right) => left.label.localeCompare(right.label));
+}
+
+/** 按选中节点的 treeCode 展开同来源子孙；无 treeCode 的全局/历史节点只匹配自身 code。 */
+function categorySubtreeCodes(
+  rows: MsgRow[],
+  token: string,
+): { sourceId: string; codes: string[] } {
+  const picked = parseCategoryToken(token);
+  const selected = rows.find(
+    (row) => categorySourceId(row) === picked.sourceId && String(row.code ?? '') === picked.code,
+  );
+  if (!selected) {
+    return { sourceId: picked.sourceId, codes: picked.code ? [picked.code] : [] };
+  }
+  const prefix = selected.treeCode ? String(selected.treeCode) : '';
+  const sameSource = rows.filter((row) => categorySourceId(row) === picked.sourceId);
+  const codes = sameSource
+    .filter((row) => {
+      const code = String(row.code ?? '');
+      if (!code) {
+        return false;
+      }
+      if (code === picked.code) {
+        return true;
+      }
+      const treeCode = row.treeCode ? String(row.treeCode) : '';
+      const extraLength = treeCode.length - prefix.length;
+      return Boolean(
+        prefix &&
+          extraLength > 0 &&
+          extraLength % 3 === 0 &&
+          treeCode.startsWith(prefix),
+      );
+    })
+    .map((row) => String(row.code));
+  return { sourceId: picked.sourceId, codes: [...new Set(codes)] };
+}
+
 /** 把外键选项折成选择面板需要的目录结构：无左树、无分组，只有可搜索的表格行。 */
 function refBundle(options: EntitySelectOption[]): DirectoryBundle {
   const entries = options
@@ -358,6 +491,56 @@ function refBundle(options: EntitySelectOption[]): DirectoryBundle {
       enabled: !option.disabled,
     }));
   return { entries, tree: [], groupsByEntry: new Map() };
+}
+
+interface DependentRefPickerProps {
+  field: FieldConfig;
+  form: FormInstance<FormValues>;
+  ref?: RefOptions;
+  value?: string | null;
+  onChange?: (value: string) => void;
+}
+
+/** 按 dependsOn 对应的来源字段过滤外键；当前已选值始终保留，历史数据不会“丢名”。 */
+function DependentRefPicker({ field, form, ref, value, onChange }: DependentRefPickerProps) {
+  const dependency = Form.useWatch(field.dependsOn!, form);
+  const current = value === undefined || value === null ? '' : String(value);
+  const allOptions = (ref?.options ?? []) as EntitySelectOption[];
+  const options = useMemo(() => {
+    const dependencyId = dependency === undefined || dependency === null ? '' : String(dependency);
+    return allOptions.filter((option) => {
+      // 已保存的当前值（包括归档、旧全局分类）始终可见；只有重新选择时才限制范围
+      if (option.value === current) {
+        return true;
+      }
+      const row = ref?.byId.get(option.value);
+      if (row?.archived === true) {
+        return false;
+      }
+      if (!dependencyId) {
+        return true;
+      }
+      const sourceId = row?.[field.dependsOn!];
+      // 空来源是升级前的全局兼容分类，仍允许用于新消息，避免旧部署无法新增定义。
+      if (sourceId === undefined || sourceId === null || sourceId === '') {
+        return true;
+      }
+      return String(sourceId) === dependencyId;
+    });
+  }, [allOptions, current, dependency, field.dependsOn, ref?.byId]);
+
+  return (
+    <ManagedPicker
+      bundle={refBundle(options)}
+      loading={ref?.loading}
+      title={`选择${field.label}`}
+      placeholder={`请选择${field.label}`}
+      nameLabel={field.label}
+      emptyText={dependency ? '该来源下还没有可选分类' : '还没有可选记录'}
+      value={value}
+      onChange={onChange}
+    />
+  );
 }
 
 export interface EntityPageProps {
@@ -394,7 +577,8 @@ export default function EntityPage({
 
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<MsgRow>(
-      (params) => api.page(params),
+      (params) =>
+        config.searchEndpoint ? apiGetPage<MsgRow>(`${config.path}/search/page`, params) : api.page(params),
       // 首屏也要带默认排序，否则第一页与「查询」之后的顺序不一致
       {
         ...fixedFilters,
@@ -422,7 +606,12 @@ export default function EntityPage({
   const refKeys = useMemo(
     () =>
       config.fields
-        .filter((field) => field.kind === 'ref' && field.ref && !fixedKeys.includes(field.key))
+        .filter(
+          (field) =>
+            (field.kind === 'ref' || field.kind === 'categoryCode') &&
+            field.ref &&
+            !fixedKeys.includes(field.key),
+        )
         .map((field) => field.ref!),
     [config.fields, fixedKeys],
   );
@@ -525,6 +714,26 @@ export default function EntityPage({
       if (value === undefined || value === '') {
         continue;
       }
+      if (field.kind === 'categoryCode') {
+        const categoryRows = field.ref
+          ? [...(refOptions[field.ref]?.byId.values() ?? [])]
+          : [];
+        const { sourceId, codes } = categorySubtreeCodes(categoryRows, String(value));
+        if (codes.length) {
+          // SearchParams 识别 camelCase 字段；IN 的每个值使用 field-N 槽位。
+          params[`${field.key}-op`] = 'il';
+          codes.forEach((code, index) => {
+            params[`${field.key}-${index}`] = code;
+          });
+        } else {
+          params[`${field.key}-op`] = 'af';
+        }
+        // 全部来源视图下，不同来源可能有相同 code；补上来源条件避免跨来源误命中。
+        if (sourceId && sourceField) {
+          params[sourceField] = sourceId;
+        }
+        continue;
+      }
       // antd 的 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
       params[field.key] = field.kind === 'bool' ? value === 'true' || value === true : value;
     }
@@ -537,10 +746,17 @@ export default function EntityPage({
     applyFilters({}, '');
   };
 
-  /** 来源切换立即重查；其他条件保留，页码由 search 回到 1 */
+  /** 来源切换立即重查；分类子树属于特定来源，必须清掉，其他条件保留并回到第 1 页 */
   const changeSource = (sourceId: string) => {
+    const nextDraft = { ...draft };
+    for (const field of searchFields) {
+      if (field.kind === 'categoryCode') {
+        nextDraft[field.key] = undefined;
+      }
+    }
+    setDraft(nextDraft);
     setActiveSourceId(sourceId);
-    applyFilters(draft, keyword, sourceId);
+    applyFilters(nextDraft, keyword, sourceId);
   };
 
   /** 固定条件本身变了（如主从页切到另一条消息）：保留当前筛选，但按新条件重查 */
@@ -785,16 +1001,16 @@ export default function EntityPage({
           <Button type="link" size="small" onClick={() => setDetail(record)}>
             详情
           </Button>
-          {config.readOnly ? null : (
-            <>
-              <Button type="link" size="small" onClick={() => openEdit(record)}>
-                编辑
-              </Button>
-              <Button type="link" size="small" danger onClick={() => handleDelete(record)}>
-                删除
-              </Button>
-            </>
-          )}
+          {!config.readOnly && (config.canEdit?.(record) ?? true) ? (
+            <Button type="link" size="small" onClick={() => openEdit(record)}>
+              编辑
+            </Button>
+          ) : null}
+          {!config.readOnly && (config.canDelete?.(record) ?? true) ? (
+            <Button type="link" size="small" danger onClick={() => handleDelete(record)}>
+              删除
+            </Button>
+          ) : null}
         </Space>
       ),
     });
@@ -826,6 +1042,25 @@ export default function EntityPage({
       applyFilters(nextDraft, keyword);
     };
 
+    if (field.kind === 'categoryCode') {
+      const categoryRows = field.ref
+        ? [...(refOptions[field.ref]?.byId.values() ?? [])]
+        : [];
+      const options = buildCategoryFilterOptions(categoryRows, eventSources, activeSourceId);
+      return (
+        <Select
+          {...common}
+          showSearch
+          optionFilterProp="label"
+          loading={field.ref ? refOptions[field.ref]?.loading : false}
+          value={value === undefined || value === null ? undefined : String(value)}
+          options={options}
+          popupMatchSelectWidth={false}
+          placeholder="事件分类（含子孙）"
+          onChange={(next) => commit({ [field.key]: next || undefined })}
+        />
+      );
+    }
     if (field.kind === 'select') {
       return (
         <Select
@@ -951,6 +1186,9 @@ export default function EntityPage({
 
   /** 表单控件 */
   const renderFormControl = (field: FieldConfig) => {
+    if (field.readOnly && field.kind !== 'bool') {
+      return <Input readOnly placeholder="由外部注册同步维护" maxLength={field.maxLength} />;
+    }
     switch (field.kind) {
       case 'textarea':
         return (
@@ -994,7 +1232,7 @@ export default function EntityPage({
           />
         );
       case 'bool':
-        return <Switch checkedChildren="是" unCheckedChildren="否" />;
+        return <Switch checkedChildren="是" unCheckedChildren="否" disabled={field.readOnly} />;
       case 'dic': {
         const options = dicOptions(field.dic ?? []);
         if (options.length <= 1) {
@@ -1007,6 +1245,9 @@ export default function EntityPage({
       }
       case 'ref': {
         const ref = field.ref ? refOptions[field.ref] : undefined;
+        if (field.dependsOn) {
+          return <DependentRefPicker field={field} form={form} ref={ref} />;
+        }
         return (
           <ManagedPicker
             bundle={refBundle((ref?.options ?? []) as EntitySelectOption[])}
@@ -1296,6 +1537,13 @@ export default function EntityPage({
             // 目标类别变了，旧的目标标识不再适用，清空让用户重新选
             if (subjectField?.subjectBy && Object.prototype.hasOwnProperty.call(changed, subjectField.subjectBy)) {
               form.setFieldValue(subjectField.key, '');
+            }
+            // 来源变化后，原分类可能不属于新来源；清空避免误提交跨来源关联。
+            // 初始化/编辑回填走 setFieldsValue，不会触发这里。
+            for (const field of formFields) {
+              if (field.dependsOn && Object.prototype.hasOwnProperty.call(changed, field.dependsOn)) {
+                form.setFieldValue(field.key, undefined);
+              }
             }
           }}
         >

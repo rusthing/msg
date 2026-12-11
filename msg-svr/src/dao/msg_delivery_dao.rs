@@ -12,6 +12,10 @@ use robotech::macros::dao;
         Column::Title,
         Column::Content,
         Column::Remark,
+        Column::LevelGroupCode,
+        Column::LevelCode,
+        Column::CategoryCode,
+        Column::CategoryTreeCode,
     ],
 )]
 pub struct MsgDeliveryDao;

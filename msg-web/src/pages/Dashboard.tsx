@@ -282,7 +282,7 @@ export default function Dashboard() {
           loading={loading}
         />
         <StatCard
-          title="消息类别"
+          title="事件分类"
           value={error ? '--' : data.categories}
           hint="去配置"
           link="/message-category"

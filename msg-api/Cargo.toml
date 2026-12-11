@@ -26,5 +26,8 @@ sea-orm = { workspace = true, optional = true }
 o2o = { workspace = true, optional = true }
 validator = { workspace = true, optional = true, features = ["derive"] }
 
+[dev-dependencies]
+serde_json = { workspace = true }
+
 [features]
 server = ["sea-orm", "o2o", "validator", "robotech/macros", "robotech/orm"]

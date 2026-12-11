@@ -115,4 +115,24 @@ pub struct MessageMsg {
     #[serde(default)]
     #[builder(default)]
     pub ext: Option<String>,
+    /// 本次事件的分级体系稳定编码；旧发布方为空。
+    #[serde(default)]
+    #[builder(default)]
+    pub level_group_code: Option<String>,
+    /// 本次事件的事件级别稳定编码；旧发布方为空。
+    #[serde(default)]
+    #[builder(default)]
+    pub level_code: Option<String>,
+    /// 本次事件的级别值快照（alarm 口径：1 最严重）。
+    #[serde(default)]
+    #[builder(default)]
+    pub level_value: Option<i16>,
+    /// 本次事件所属分类的稳定编码；未分类时为空。
+    #[serde(default)]
+    #[builder(default)]
+    pub category_code: Option<String>,
+    /// 本次事件所属分类的树路径快照，仅用于追溯。
+    #[serde(default)]
+    #[builder(default)]
+    pub category_tree_code: Option<String>,
 }

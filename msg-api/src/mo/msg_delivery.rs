@@ -14,6 +14,11 @@ pub struct Model {
     pub message_id: i64,
     pub event_source_id: i64,
     pub message_category_id: i64,
+    pub level_group_code: Option<String>,
+    pub level_code: Option<String>,
+    pub level_value: Option<i16>,
+    pub category_code: Option<String>,
+    pub category_tree_code: Option<String>,
     #[sea_orm(unique_key = "ak_event_code_and_business_id_and_business_trigger_ms_msg_deliv")]
     pub business_id: i64,
     #[sea_orm(unique_key = "ak_event_code_and_business_id_and_business_trigger_ms_msg_deliv")]

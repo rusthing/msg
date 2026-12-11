@@ -13,6 +13,16 @@ pub struct MsgDeliveryVo {
     pub event_source_id: u64,
     /// 消息类别ID
     pub message_category_id: u64,
+    /// 本次投递的分级体系编码快照；旧消息为空
+    pub level_group_code: Option<String>,
+    /// 本次投递的事件级别编码快照；旧消息为空
+    pub level_code: Option<String>,
+    /// 本次投递的级别值快照，1 最严重；旧消息为空
+    pub level_value: Option<i16>,
+    /// 本次投递的事件分类稳定编码快照；未分类或旧消息为空
+    pub category_code: Option<String>,
+    /// 本次投递的分类树路径快照，仅用于追溯
+    pub category_tree_code: Option<String>,
     /// 指纹，可由业务触发时生成ID或直接采用业务ID，用于幂等去重
     pub business_id: u64,
     /// 业务触发时间戳（与business_id组成唯一约束，用于幂等去重）

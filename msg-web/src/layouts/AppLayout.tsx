@@ -21,7 +21,7 @@ import { useThemeMode } from '../lib/theme-config';
 const { Sider, Header, Content } = Layout;
 
 /** 分组顺序 */
-const GROUP_ORDER: EntityGroup[] = ['definition', 'delivery', 'queue'];
+const GROUP_ORDER: EntityGroup[] = ['definition', 'configuration', 'delivery', 'queue'];
 
 /** 顶部说明栏内容 */
 const OVERVIEW = {

@@ -12,6 +12,7 @@ import { ENTITIES } from './entities';
 import AppLayout from './layouts/AppLayout';
 import Dashboard from './pages/Dashboard';
 import EntityPage from './pages/EntityPage';
+import EventLevelPage from './pages/EventLevelPage';
 import LoginPage from './pages/login';
 import MessageTargetPage from './pages/MessageTargetPage';
 
@@ -27,7 +28,8 @@ export function AppRoutes() {
         <Route index element={<Dashboard />} />
         {/* 消息目标的表单里带渠道绑定、列表里聚合渠道，单独实现；其余表走通用页 */}
         <Route path="message-target" element={<MessageTargetPage />} />
-        {ENTITIES.filter((entity) => entity.key !== 'message-target').map((entity) => (
+        <Route path="event-level" element={<EventLevelPage />} />
+        {ENTITIES.filter((entity) => entity.key !== 'message-target' && entity.key !== 'event-level').map((entity) => (
           /*
            * `key` 必须挂在 EntityPage 上（不是只挂在 Route 上）：
            * 切换实体时如果沿用同一个组件实例，React 只会更新 props、保留内部 state，

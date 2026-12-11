@@ -9,11 +9,14 @@ use serde::{Deserialize, Serialize};
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false, unique)]
     pub id: i64,
-    #[sea_orm(unique)]
     pub code: String,
-    #[sea_orm(unique)]
     pub name: String,
     pub remark: Option<String>,
+    pub event_source_id: Option<i64>,
+    pub parent_code: Option<String>,
+    pub tree_code: Option<String>,
+    pub external: bool,
+    pub archived: bool,
     pub creater_id: i64,
     pub create_ms: i64,
     pub updater_id: i64,
@@ -22,6 +25,14 @@ pub struct Model {
     pub msg_deliveries: HasMany<super::msg_delivery::Entity>,
     #[sea_orm(has_many)]
     pub msg_messages: HasMany<super::msg_message::Entity>,
+    #[sea_orm(
+        belongs_to,
+        from = "event_source_id",
+        to = "id",
+        on_update = "Restrict",
+        on_delete = "Restrict"
+    )]
+    pub msg_event_source: BelongsTo<Option<super::msg_event_source::Entity>>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

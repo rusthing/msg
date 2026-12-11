@@ -382,6 +382,33 @@ input[type='color']:not(:disabled) {
   white-space: nowrap;
 }
 
+/* 事件级别主从页：上下两块各自占满剩余高度，窄屏时由内容区滚动 */
+.msg-level-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 640px;
+}
+
+.msg-level-group-panel,
+.msg-level-values-panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 300px;
+}
+
+/* 事件级别颜色色块：无边框按钮语义，仅作只读视觉标识 */
+.msg-color-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--msg-border-strong);
+  border-radius: 4px;
+}
+
 /* 单元格内「文本 + 小标签」：文本占满剩余宽度并省略，标签不换行、不压缩 */
 .msg-cell-with-tag {
   display: flex;

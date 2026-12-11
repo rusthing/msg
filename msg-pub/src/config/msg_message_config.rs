@@ -28,6 +28,11 @@ use typed_builder::TypedBuilder;
 #[owned_into(msg_api_client::dto::MsgMessageCategoryAddDto)]
 #[ghosts(
     id: Default::default(),
+    event_source_id: Default::default(),
+    parent_code: Default::default(),
+    tree_code: Default::default(),
+    external: Default::default(),
+    archived: Default::default(),
     _current_ms: Default::default(),
     _current_user_id: robotech::cst::user_id_cst::SYS_OPERATOR_USER_ID.into(),
 )]

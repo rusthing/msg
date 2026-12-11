@@ -9,6 +9,8 @@ pub mod msg_delivery_channel;
 pub mod msg_delivery_channel_log;
 pub mod msg_delivery_queue;
 pub mod msg_delivery_target;
+pub mod msg_event_level;
+pub mod msg_event_level_group;
 pub mod msg_event_source;
 pub mod msg_message;
 pub mod msg_message_category;

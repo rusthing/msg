@@ -5,6 +5,8 @@ mod msg_delivery_channel_api_doc;
 mod msg_delivery_channel_log_api_doc;
 mod msg_delivery_queue_api_doc;
 mod msg_delivery_target_api_doc;
+mod msg_event_level_api_doc;
+mod msg_event_level_group_api_doc;
 mod msg_event_source_api_doc;
 mod msg_message_api_doc;
 mod msg_message_category_api_doc;

@@ -808,6 +808,13 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
         message_id: Some(msg.id.into()),
         event_source_id: Some(msg.source.id.into()),
         message_category_id: Some(msg.category.id.into()),
+        // 事件分类/级别是发布方给出的当次快照；旧发布方未传时保持 NULL，
+        // 不按当前分类或级别配置回填，避免历史投递被后续变更污染。
+        level_group_code: Some(message_msg.level_group_code.clone()),
+        level_code: Some(message_msg.level_code.clone()),
+        level_value: Some(message_msg.level_value),
+        category_code: Some(message_msg.category_code.clone()),
+        category_tree_code: Some(message_msg.category_tree_code.clone()),
         business_id: Some(business_id.into()),
         // 与唯一键用的是同一个值，不能再各自兜底
         business_trigger_ms: Some(business_trigger_ms.into()),

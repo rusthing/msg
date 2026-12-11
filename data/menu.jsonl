@@ -1,7 +1,8 @@
 {"a": "msg", "t": "001", "c": "overview", "n": "概览", "p": "/", "cp": "overview", "lt": 1, "ic": "gauge", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002", "c": "msg-config", "n": "消息配置", "p": "/event-source", "cp": null, "lt": 1, "ic": "file-cog", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002001", "c": "event-source", "n": "事件来源", "p": "/event-source", "cp": "event-source", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002002", "c": "message-category", "n": "消息类别", "p": "/message-category", "cp": "message-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002002", "c": "message-category", "n": "事件分类", "p": "/message-category", "cp": "message-category", "lt": 1, "ic": "list-tree", "v": true, "k": false, "en": true, "rm": "事件来源下的业务分类；旧全局类别保留为历史兼容分类"}
+{"a": "msg", "t": "002009", "c": "event-level", "n": "事件级别", "p": "/event-level", "cp": "event-level", "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "报警中心注册的分级体系与事件级别只读投影"}
 {"a": "msg", "t": "002003", "c": "target-category", "n": "目标类别", "p": "/target-category", "cp": "target-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002004", "c": "channel", "n": "投递渠道", "p": "/channel", "cp": "channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002005", "c": "message", "n": "消息定义", "p": "/message", "cp": "message", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}

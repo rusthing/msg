@@ -29,6 +29,7 @@ import {
   BarsOutlined,
   CloudUploadOutlined,
   FileTextOutlined,
+  FlagOutlined,
   LinkOutlined,
   MessageOutlined,
   NotificationOutlined,
@@ -66,10 +67,14 @@ export type FieldKind =
   | 'ms'
   /** 布尔 */
   | 'bool'
+  /** 颜色值 + 色块（事件级别等只读字典） */
+  | 'color'
   /** 字典枚举（`#[dic]`，线上是整数） */
   | 'dic'
   /** 外键，`ref` 指向另一个实体 */
   | 'ref'
+  /** 事件分类编码筛选：选项显示来源/分类路径，选中父分类时按子树 code 集合查询 */
+  | 'categoryCode'
   /** 目标主体：按同表单另一字段的类别编码，从用户/角色/组织目录里选择 */
   | 'subject';
 
@@ -110,8 +115,15 @@ export interface FieldConfig {
   filterAsSelect?: boolean;
   /** 字典表，`kind = 'dic'` 时必填 */
   dic?: DicItem[];
-  /** 被引用实体的 `key`，`kind = 'ref'` 时必填 */
+  /** 被引用实体的 `key`，`kind = 'ref'` / `'categoryCode'` 时必填 */
   ref?: string;
+  /**
+   * 关联另一个表单字段（如事件来源）过滤当前外键选项。
+   * 未选择依赖时保留全部选项；编辑历史数据时当前值始终保留，避免看起来被清空。
+   */
+  dependsOn?: string;
+  /** 表单中只读展示；不进入提交体，避免外部同步维护的派生字段被覆盖 */
+  readOnly?: boolean;
   /** 下拉选项，`kind = 'select'` 时必填 */
   options?: { label: string; value: string }[];
   /** 类别字段名，`kind = 'subject'` 时必填；该字段指向的实体编码决定目录来源 */
@@ -161,7 +173,7 @@ export interface FieldConfig {
 }
 
 /** # 侧边栏分组 */
-export type EntityGroup = 'definition' | 'delivery' | 'queue';
+export type EntityGroup = 'definition' | 'configuration' | 'delivery' | 'queue';
 
 /**
  * # 行内附加操作的上下文
@@ -203,6 +215,11 @@ export interface EntityConfig {
   /** 业务字段（审计列由 EntityPage 统一追加，不写在这里） */
   fields: FieldConfig[];
   /**
+   * 分页是否走 `{path}/search/page`（Bean Searcher）。
+   * 仅需要 `field-op=il` + 多值条件的实体开启；默认仍走 `{path}/page`。
+   */
+  searchEndpoint?: boolean;
+  /**
    * 列表的默认排序，形如 `update_ms:desc`（服务端 `_orderBy`，列名用数据库列名）。
    *
    * 只写在这张表上：查询、重置、刷新都会带上它；不填则由数据库自然顺序返回。
@@ -232,6 +249,10 @@ export interface EntityConfig {
    * 只是不让用户点到必然失败的入口。
    */
   readOnly?: boolean;
+  /** 行级编辑入口是否可见；未配置时遵循 `readOnly`，外部注册行可据此隐藏编辑 */
+  canEdit?: (record: Row) => boolean;
+  /** 行级删除入口是否可见；未配置时遵循 `readOnly`，外部注册行可据此隐藏删除 */
+  canDelete?: (record: Row) => boolean;
   /** 新增/编辑弹窗宽度 */
   modalWidth?: number;
   /**
@@ -258,7 +279,12 @@ export interface EntityConfig {
   extraActions?: (record: Row, ctx: RowActionContext) => ReactNode;
 }
 
-/** 编码 + 名称 + 备注：事件来源、消息类别、目标类别三张表结构一致 */
+/** 外部注册的字典由来源系统维护，控制台只允许查看；本地行仍可编辑。 */
+function canMutateDictionaryRow(row: Row): boolean {
+  return row.external !== true;
+}
+
+/** 编码 + 名称 + 备注：事件来源、事件分类、目标类别三张表结构一致 */
 function codeNameRemarkFields(): FieldConfig[] {
   return [
     { key: 'code', label: '编码', kind: 'text', width: 160, required: true, searchable: true, maxLength: 50 },
@@ -280,17 +306,125 @@ const eventSource: EntityConfig = {
   fields: codeNameRemarkFields(),
 };
 
-/** # 消息类别 */
+/** # 事件分类（兼容原消息类别路由） */
 const messageCategory: EntityConfig = {
   key: 'message-category',
   path: '/msg/message-category',
-  name: '消息类别',
-  title: '消息类别',
-  desc: '消息的业务分类，用于统计与按类别检索',
+  name: '事件分类',
+  title: '事件分类',
+  desc: '事件来源下的业务分类；全局类别为历史兼容。外部注册行只读，不提供编辑/删除',
   icon: <TagsOutlined />,
   group: 'definition',
+  sourceField: 'eventSourceId',
   hideUpdateTime: true,
-  fields: codeNameRemarkFields(),
+  canEdit: canMutateDictionaryRow,
+  canDelete: canMutateDictionaryRow,
+  fields: [
+    ...codeNameRemarkFields(),
+    {
+      key: 'eventSourceId',
+      label: '事件来源',
+      kind: 'ref',
+      ref: 'event-source',
+      width: 160,
+      // 全局兼容类别允许不属于任何来源；来源页签仍可筛出指定来源
+      required: false,
+      tip: '空表示升级前的全局兼容类别；新增来源分类时请选择所属事件来源',
+    },
+    {
+      key: 'parentCode',
+      label: '父分类编码',
+      kind: 'text',
+      width: 150,
+      maxLength: 100,
+      ellipsis: true,
+      tip: '父分类的稳定编码；空表示来源根分类。当前按来源筛选 + 编码列展示，不提供拖拽树',
+    },
+    {
+      key: 'treeCode',
+      label: '树路径编码',
+      kind: 'text',
+      width: 190,
+      maxLength: 150,
+      ellipsis: true,
+      readOnly: true,
+      tip: '由注册同步维护的来源内路径编码，仅用于追溯；旧全局类别为空',
+    },
+    {
+      key: 'external',
+      label: '外部注册',
+      kind: 'bool',
+      width: 100,
+      defaultValue: false,
+      dbDefault: true,
+      readOnly: true,
+      tip: '外部来源注册的分类由来源系统维护，控制台只读',
+    },
+    {
+      key: 'archived',
+      label: '已归档',
+      kind: 'bool',
+      width: 90,
+      defaultValue: false,
+      dbDefault: true,
+      tip: '归档后不再用于新配置，历史消息仍保留关联',
+    },
+  ],
+};
+
+/** # 事件分级体系：独立路由保留，菜单合并到「事件级别」主从页 */
+export const eventLevelGroup: EntityConfig = {
+  key: 'event-level-group',
+  path: '/msg/event-level-group',
+  name: '分级体系',
+  title: '事件分级体系',
+  desc: '事件级别的分组；外部字典只读。维护入口已合并到「事件级别」页面',
+  icon: <FlagOutlined />,
+  group: 'configuration',
+  hideInMenu: true,
+  hideUpdateTime: true,
+  readOnly: true,
+  fields: [
+    ...codeNameRemarkFields(),
+    { key: 'external', label: '外部注册', kind: 'bool', width: 100, defaultValue: false, dbDefault: true, inForm: false },
+    { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
+  ],
+};
+
+/** # 事件级别（只读主从页；此配置用于路由、引用映射与详情字段） */
+const eventLevel: EntityConfig = {
+  key: 'event-level',
+  path: '/msg/event-level',
+  name: '事件级别',
+  title: '事件级别',
+  desc: '上方选择分级体系，下方查看该组级别；值越小越严重，颜色用于事件标识。外部字典不提供新增、编辑、删除',
+  icon: <FlagOutlined />,
+  group: 'configuration',
+  readOnly: true,
+  fields: [
+    {
+      key: 'levelGroupId',
+      label: '分级体系',
+      kind: 'ref',
+      ref: 'event-level-group',
+      width: 170,
+      required: true,
+      searchable: true,
+    },
+    { key: 'value', label: '级别值', kind: 'u64', width: 90, required: true, searchable: true },
+    { key: 'name', label: '级别名称', kind: 'text', width: 150, required: true, searchable: true, maxLength: 50 },
+    { key: 'code', label: '级别编码', kind: 'text', width: 150, required: true, searchable: true, maxLength: 50 },
+    {
+      key: 'color',
+      label: '颜色',
+      kind: 'color',
+      width: 120,
+      inForm: false,
+    },
+    { key: 'remark', label: '备注', kind: 'text', width: 200, maxLength: 200, ellipsis: true },
+    { key: 'external', label: '外部注册', kind: 'bool', width: 100, inForm: false },
+    { key: 'archived', label: '归档标记', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
+  ],
 };
 
 /** # 目标类别 */
@@ -398,9 +532,10 @@ const message: EntityConfig = {
     },
     {
       key: 'categoryId',
-      label: '消息类别',
+      label: '事件分类',
       kind: 'ref',
       ref: 'message-category',
+      dependsOn: 'eventSourceId',
       width: 150,
       required: true,
       searchable: true,
@@ -556,6 +691,7 @@ const delivery: EntityConfig = {
   icon: <CloudUploadOutlined />,
   group: 'delivery',
   readOnly: true,
+  searchEndpoint: true,
   modalWidth: 860,
   displayLabel: (row) =>
     [row.title, row.eventCode].filter((part) => typeof part === 'string' && part).join(' · ') || String(row.id),
@@ -611,12 +747,58 @@ const delivery: EntityConfig = {
     },
     {
       key: 'messageCategoryId',
-      label: '消息类别',
+      label: '事件分类',
       kind: 'ref',
       ref: 'message-category',
       width: 150,
       required: true,
       inTable: false,
+    },
+    {
+      key: 'categoryCode',
+      label: '事件分类',
+      kind: 'categoryCode',
+      ref: 'message-category',
+      width: 140,
+      searchable: true,
+      inForm: false,
+      emptyLabel: '—',
+      tip: '按分类当前归属筛选历史投递：选择父分类会覆盖当前树中的全部子孙；投递时的原始树路径仅在详情中用于追溯',
+    },
+    {
+      key: 'categoryTreeCode',
+      label: '分类树路径',
+      kind: 'text',
+      width: 180,
+      inTable: false,
+      ellipsis: true,
+      emptyLabel: '—',
+      tip: '本次投递的分类树路径快照，仅用于追溯',
+    },
+    {
+      key: 'levelGroupCode',
+      label: '分级体系',
+      kind: 'text',
+      width: 140,
+      inTable: false,
+      searchable: true,
+      emptyLabel: '—',
+      tip: '本次投递的分级体系编码快照；旧数据为空',
+    },
+    {
+      key: 'levelCode',
+      label: '级别编码',
+      kind: 'text',
+      width: 120,
+      searchable: true,
+      emptyLabel: '—',
+    },
+    {
+      key: 'levelValue',
+      label: '级别值',
+      kind: 'u64',
+      width: 90,
+      emptyLabel: '—',
     },
     {
       key: 'businessId',
@@ -931,6 +1113,8 @@ const deliveryQueue: EntityConfig = {
 export const ENTITIES: EntityConfig[] = [
   eventSource,
   messageCategory,
+  eventLevelGroup,
+  eventLevel,
   targetCategory,
   channel,
   message,
@@ -954,6 +1138,7 @@ export function entityOf(key: string): EntityConfig | undefined {
 /** # 分组标题 */
 export const GROUP_LABELS: Record<EntityGroup, string> = {
   definition: '消息定义',
+  configuration: '消息配置',
   delivery: '投递链路',
   queue: '队列',
 };

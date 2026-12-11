@@ -5124,6 +5124,601 @@ LABL 0 新宋体,8,N</a:FontList>
 <o:PhysicalDiagram Ref="o5"/>
 </c:DefaultDiagram>
 <c:Tables>
+<o:Table Id="o430">
+<a:ObjectID>20261211-4000-8000-0000-000000000430</a:ObjectID>
+<a:Name>事件级别分组</a:Name>
+<a:Code>msg_event_level_group</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>事件分级体系的只读投影，由 alarm 按稳定 code 注册</a:Comment>
+<c:Columns>
+<o:Column Id="o431">
+<a:ObjectID>20261211-4000-8000-0000-000000000431</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o432">
+<a:ObjectID>20261211-4000-8000-0000-000000000432</a:ObjectID>
+<a:Name>编码</a:Name>
+<a:Code>code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o433">
+<a:ObjectID>20261211-4000-8000-0000-000000000433</a:ObjectID>
+<a:Name>名称</a:Name>
+<a:Code>name</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o434">
+<a:ObjectID>20261211-4000-8000-0000-000000000434</a:ObjectID>
+<a:Name>备注</a:Name>
+<a:Code>remark</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(200)</a:DataType>
+<a:Length>200</a:Length>
+</o:Column>
+<o:Column Id="o435">
+<a:ObjectID>20261211-4000-8000-0000-000000000435</a:ObjectID>
+<a:Name>外部注册</a:Name>
+<a:Code>external</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o436">
+<a:ObjectID>20261211-4000-8000-0000-000000000436</a:ObjectID>
+<a:Name>已归档</a:Name>
+<a:Code>archived</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o437">
+<a:ObjectID>20261211-4000-8000-0000-000000000437</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o438">
+<a:ObjectID>20261211-4000-8000-0000-000000000438</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o439">
+<a:ObjectID>20261211-4000-8000-0000-000000000439</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o440">
+<a:ObjectID>20261211-4000-8000-0000-000000000440</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+</c:Columns>
+<c:Keys>
+<o:Key Id="o441">
+<a:ObjectID>20261211-4000-8000-0000-000000000441</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o431"/>
+</c:Key.Columns>
+</o:Key>
+<o:Key Id="o442">
+<a:ObjectID>20261211-4000-8000-0000-000000000442</a:ObjectID>
+<a:Name>编码</a:Name>
+<a:Code>AK_CODE_MSG_EVENT_LEVEL_GROUP</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o432"/>
+</c:Key.Columns>
+</o:Key>
+</c:Keys>
+<c:Indexes>
+<o:Index Id="o443">
+<a:ObjectID>20261211-4000-8000-0000-000000000443</a:ObjectID>
+<a:Name>PK_MSG_EVENT_LEVEL_GROUP</a:Name>
+<a:Code>PK_MSG_EVENT_LEVEL_GROUP</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o441"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o444">
+<a:ObjectID>20261211-4000-8000-0000-000000000444</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o431"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o431"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o445">
+<a:ObjectID>20261211-4000-8000-0000-000000000445</a:ObjectID>
+<a:Name>AK_CODE_MSG_EVENT_LEVEL_GROUP</a:Name>
+<a:Code>AK_CODE_MSG_EVENT_LEVEL_GROUP</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o442"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o446">
+<a:ObjectID>20261211-4000-8000-0000-000000000446</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o432"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o432"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+</c:Indexes>
+<c:PrimaryKey>
+<o:Key Ref="o441"/>
+</c:PrimaryKey>
+</o:Table>
+<o:Table Id="o460">
+<a:ObjectID>20261211-4000-8000-0000-000000000460</a:ObjectID>
+<a:Name>事件级别</a:Name>
+<a:Code>msg_event_level</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>事件级别的只读投影；同组 value 越小越严重，与 alarm 保持一致</a:Comment>
+<c:Columns>
+<o:Column Id="o461">
+<a:ObjectID>20261211-4000-8000-0000-000000000461</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o462">
+<a:ObjectID>20261211-4000-8000-0000-000000000462</a:ObjectID>
+<a:Name>级别分组ID</a:Name>
+<a:Code>level_group_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o463">
+<a:ObjectID>20261211-4000-8000-0000-000000000463</a:ObjectID>
+<a:Name>编码</a:Name>
+<a:Code>code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o464">
+<a:ObjectID>20261211-4000-8000-0000-000000000464</a:ObjectID>
+<a:Name>名称</a:Name>
+<a:Code>name</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o465">
+<a:ObjectID>20261211-4000-8000-0000-000000000465</a:ObjectID>
+<a:Name>级别值</a:Name>
+<a:Code>value</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT2</a:DataType>
+<a:Length>2</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o466">
+<a:ObjectID>20261211-4000-8000-0000-000000000466</a:ObjectID>
+<a:Name>颜色</a:Name>
+<a:Code>color</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+</o:Column>
+<o:Column Id="o467">
+<a:ObjectID>20261211-4000-8000-0000-000000000467</a:ObjectID>
+<a:Name>备注</a:Name>
+<a:Code>remark</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>VARCHAR(200)</a:DataType>
+<a:Length>200</a:Length>
+</o:Column>
+<o:Column Id="o468">
+<a:ObjectID>20261211-4000-8000-0000-000000000468</a:ObjectID>
+<a:Name>外部注册</a:Name>
+<a:Code>external</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o469">
+<a:ObjectID>20261211-4000-8000-0000-000000000469</a:ObjectID>
+<a:Name>已归档</a:Name>
+<a:Code>archived</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o470">
+<a:ObjectID>20261211-4000-8000-0000-000000000470</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o471">
+<a:ObjectID>20261211-4000-8000-0000-000000000471</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o472">
+<a:ObjectID>20261211-4000-8000-0000-000000000472</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o473">
+<a:ObjectID>20261211-4000-8000-0000-000000000473</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+</c:Columns>
+<c:Keys>
+<o:Key Id="o474">
+<a:ObjectID>20261211-4000-8000-0000-000000000474</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o461"/>
+</c:Key.Columns>
+</o:Key>
+<o:Key Id="o475">
+<a:ObjectID>20261211-4000-8000-0000-000000000475</a:ObjectID>
+<a:Name>编码</a:Name>
+<a:Code>AK_CODE_MSG_EVENT_LEVEL</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o463"/>
+</c:Key.Columns>
+</o:Key>
+<o:Key Id="o476">
+<a:ObjectID>20261211-4000-8000-0000-000000000476</a:ObjectID>
+<a:Name>分组与值</a:Name>
+<a:Code>AK_GROUP_AND_VALUE_MSG_EVENT_LEVEL</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o462"/>
+<o:Column Ref="o465"/>
+</c:Key.Columns>
+</o:Key>
+</c:Keys>
+<c:Indexes>
+<o:Index Id="o477">
+<a:ObjectID>20261211-4000-8000-0000-000000000477</a:ObjectID>
+<a:Name>PK_MSG_EVENT_LEVEL</a:Name>
+<a:Code>PK_MSG_EVENT_LEVEL</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o474"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o478">
+<a:ObjectID>20261211-4000-8000-0000-000000000478</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o461"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o461"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o479">
+<a:ObjectID>20261211-4000-8000-0000-000000000479</a:ObjectID>
+<a:Name>AK_CODE_MSG_EVENT_LEVEL</a:Name>
+<a:Code>AK_CODE_MSG_EVENT_LEVEL</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o475"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o480">
+<a:ObjectID>20261211-4000-8000-0000-000000000480</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o463"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o463"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o481">
+<a:ObjectID>20261211-4000-8000-0000-000000000481</a:ObjectID>
+<a:Name>AK_GROUP_AND_VALUE_MSG_EVENT_LEVEL</a:Name>
+<a:Code>AK_GROUP_AND_VALUE_MSG_EVENT_LEVEL</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o476"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o482">
+<a:ObjectID>20261211-4000-8000-0000-000000000482</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o462"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o462"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o483">
+<a:ObjectID>20261211-4000-8000-0000-000000000483</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o465"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o465"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o484">
+<a:ObjectID>20261211-4000-8000-0000-000000000484</a:ObjectID>
+<a:Name>idx_msg_event_level_group</a:Name>
+<a:Code>idx_msg_event_level_group</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:LinkedObject>
+<o:Reference Ref="o451"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o485">
+<a:ObjectID>20261211-4000-8000-0000-000000000485</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o462"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o462"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+</c:Indexes>
+<c:PrimaryKey>
+<o:Key Ref="o474"/>
+</c:PrimaryKey>
+</o:Table>
 <o:Table Id="o45">
 <a:ObjectID>60212B5C-CA42-48F5-AA6A-5276C7997AF5</a:ObjectID>
 <a:Name>消息</a:Name>
@@ -5940,11 +6535,11 @@ DAT 1790046262</a:History>
 <a:ModificationDate>1790046262</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:Comment>编码
-@len 1..=50</a:Comment>
+@len 1..=100</a:Comment>
 <a:History>ORG {6BBC06EE-E707-4585-B2FB-EAC262C3A592}
 DAT 1790046262</a:History>
-<a:DataType>VARCHAR(50)</a:DataType>
-<a:Length>50</a:Length>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
@@ -5974,11 +6569,11 @@ DAT 1790046262</a:History>
 <a:ModificationDate>1790046262</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:Comment>备注
-@len 0..=50</a:Comment>
+@len 0..=200</a:Comment>
 <a:History>ORG {12932FEE-6D91-4314-A128-6332508A3325}
 DAT 1790046262</a:History>
-<a:DataType>VARCHAR(50)</a:DataType>
-<a:Length>50</a:Length>
+<a:DataType>VARCHAR(200)</a:DataType>
+<a:Length>200</a:Length>
 <a:GlobalObjectID/>
 </o:Column>
 <o:Column Id="o109">
@@ -6026,6 +6621,73 @@ DAT 1790046262</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
+<o:Column Id="o261211401">
+<a:ObjectID>20261211-4000-8000-0000-000000000401</a:ObjectID>
+<a:Name>事件来源ID</a:Name>
+<a:Code>event_source_id</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>所属事件来源；空表示升级前的全局兼容类别（如固定 alarm 类别）</a:Comment>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211402">
+<a:ObjectID>20261211-4000-8000-0000-000000000402</a:ObjectID>
+<a:Name>父分类编码</a:Name>
+<a:Code>parent_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>父分类稳定编码，空表示来源根分类；旧全局类别为空</a:Comment>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211403">
+<a:ObjectID>20261211-4000-8000-0000-000000000403</a:ObjectID>
+<a:Name>树编码</a:Name>
+<a:Code>tree_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>来源内路径编码，由注册同步维护；旧全局类别为空</a:Comment>
+<a:DataType>VARCHAR(150)</a:DataType>
+<a:Length>150</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211404">
+<a:ObjectID>20261211-4000-8000-0000-000000000404</a:ObjectID>
+<a:Name>外部注册</a:Name>
+<a:Code>external</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>是否由 alarm 等外部来源注册；为 true 时 msg 页面只读</a:Comment>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211405">
+<a:ObjectID>20261211-4000-8000-0000-000000000405</a:ObjectID>
+<a:Name>已归档</a:Name>
+<a:Code>archived</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>归档标记；保留消息和历史投递外键，不再用于新配置</a:Comment>
+<a:DefaultValue>false</a:DefaultValue>
+<a:DataType>BOOL</a:DataType>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+<a:GlobalObjectID/>
+</o:Column>
 <o:Column Id="o112">
 <a:ObjectID>5BD50A54-2B66-4177-BA24-3C5D16C0BDE6</a:ObjectID>
 <a:Name>更新时间戳</a:Name>
@@ -6056,38 +6718,6 @@ DAT 1790046262</a:History>
 <a:GlobalObjectID/>
 <c:Key.Columns>
 <o:Column Ref="o105"/>
-</c:Key.Columns>
-</o:Key>
-<o:Key Id="o114">
-<a:ObjectID>B8D4A55C-F6B7-4CC1-BB67-7E09710F929A</a:ObjectID>
-<a:Name>编码</a:Name>
-<a:Code>code</a:Code>
-<a:CreationDate>1790296989</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1790296995</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:History>ORG {4BCF77EE-B826-475C-9E9E-379FE1E94C3D}
-DAT 1790296990
-INS COLNCOL {6BBC06EE-E707-4585-B2FB-EAC262C3A592}</a:History>
-<a:GlobalObjectID/>
-<c:Key.Columns>
-<o:Column Ref="o106"/>
-</c:Key.Columns>
-</o:Key>
-<o:Key Id="o115">
-<a:ObjectID>EFC009B7-87A8-4023-9AA5-047A1991CCCF</a:ObjectID>
-<a:Name>名称</a:Name>
-<a:Code>name</a:Code>
-<a:CreationDate>1790301829</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1790301863</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:History>ORG {5FA4A646-BB9B-4B69-B1DF-9F46178A7D9B}
-DAT 1790301829
-INS COLNCOL {E3DAF712-D300-4299-9D6E-B6A09E3AB695}</a:History>
-<a:GlobalObjectID/>
-<c:Key.Columns>
-<o:Column Ref="o107"/>
 </c:Key.Columns>
 </o:Key>
 </c:Keys>
@@ -6124,23 +6754,34 @@ INS COLNCOL {E3DAF712-D300-4299-9D6E-B6A09E3AB695}</a:History>
 </o:Index>
 <o:Index Id="o118">
 <a:ObjectID>727FF3BD-FB00-45B3-B15A-2EC6767FE255</a:ObjectID>
-<a:Name>msg_message_category_AK</a:Name>
-<a:Code>msg_message_category_AK</a:Code>
+<a:Name>AK_SOURCE_AND_CODE_MSG_MESSAGE_CATEGORY</a:Name>
+<a:Code>AK_SOURCE_AND_CODE_MSG_MESSAGE_CATEGORY</a:Code>
 <a:CreationDate>1790296990</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1790296995</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:GlobalObjectID/>
 <a:Unique>1</a:Unique>
-<c:LinkedObject>
-<o:Key Ref="o114"/>
-</c:LinkedObject>
 <c:IndexColumns>
 <o:IndexColumn Id="o119">
 <a:ObjectID>30EC1DF8-BFBB-4107-B774-3A3631CA79AA</a:ObjectID>
 <a:CreationDate>1790296990</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1790296995</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211401"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211401"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211406">
+<a:ObjectID>20261211-4000-8000-0000-000000000406</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:GlobalObjectID/>
 <c:Column>
@@ -6152,32 +6793,113 @@ INS COLNCOL {E3DAF712-D300-4299-9D6E-B6A09E3AB695}</a:History>
 </o:IndexColumn>
 </c:IndexColumns>
 </o:Index>
-<o:Index Id="o120">
-<a:ObjectID>3C8A8D9F-678E-4FE6-824C-B27B3AED7E4B</a:ObjectID>
-<a:Name>msg_message_category_AK2</a:Name>
-<a:Code>msg_message_category_AK2</a:Code>
-<a:CreationDate>1790301829</a:CreationDate>
+<o:Index Id="o261211511">
+<a:ObjectID>20261211-4000-8000-0000-000000000511</a:ObjectID>
+<a:Name>AK_GLOBAL_CODE_MSG_MESSAGE_CATEGORY</a:Name>
+<a:Code>AK_GLOBAL_CODE_MSG_MESSAGE_CATEGORY</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1790301863</a:ModificationDate>
+<a:ModificationDate>1796918400</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:GlobalObjectID/>
 <a:Unique>1</a:Unique>
-<c:LinkedObject>
-<o:Key Ref="o115"/>
-</c:LinkedObject>
+<a:Filter>event_source_id is null</a:Filter>
 <c:IndexColumns>
-<o:IndexColumn Id="o121">
-<a:ObjectID>931FDBE7-3556-44A8-8A03-664F24D89DCA</a:ObjectID>
-<a:CreationDate>1790301829</a:CreationDate>
+<o:IndexColumn Id="o261211512">
+<a:ObjectID>20261211-4000-8000-0000-000000000512</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1790301863</a:ModificationDate>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<c:Column>
+<o:Column Ref="o106"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o106"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o261211510">
+<a:ObjectID>20261211-4000-8000-0000-000000000510</a:ObjectID>
+<a:Name>idx_msg_message_category_source_tree</a:Name>
+<a:Code>idx_msg_message_category_source_tree</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>0</a:Unique>
+<c:IndexColumns>
+<o:IndexColumn Id="o261211511">
+<a:ObjectID>20261211-4000-8000-0000-000000000511</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:GlobalObjectID/>
 <c:Column>
-<o:Column Ref="o107"/>
+<o:Column Ref="o261211401"/>
 </c:Column>
 <c:Elements>
-<o:Column Ref="o107"/>
+<o:Column Ref="o261211401"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211512">
+<a:ObjectID>20261211-4000-8000-0000-000000000512</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211403"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211403"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o261211407">
+<a:ObjectID>20261211-4000-8000-0000-000000000407</a:ObjectID>
+<a:Name>idx_msg_message_category_source_parent</a:Name>
+<a:Code>idx_msg_message_category_source_parent</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:LinkedObject>
+<o:Reference Ref="o261211450"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o261211408">
+<a:ObjectID>20261211-4000-8000-0000-000000000408</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211401"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211401"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211409">
+<a:ObjectID>20261211-4000-8000-0000-000000000409</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211402"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211402"/>
 </c:Elements>
 </o:IndexColumn>
 </c:IndexColumns>
@@ -6805,6 +7527,71 @@ DAT 1794136800</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
+<o:Column Id="o261211411">
+<a:ObjectID>20261211-4000-8000-0000-000000000411</a:ObjectID>
+<a:Name>分级体系编码快照</a:Name>
+<a:Code>level_group_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本次投递的分级体系编码快照；旧消息为空</a:Comment>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211412">
+<a:ObjectID>20261211-4000-8000-0000-000000000412</a:ObjectID>
+<a:Name>级别编码快照</a:Name>
+<a:Code>level_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本次投递的事件级别编码快照；旧消息为空</a:Comment>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211413">
+<a:ObjectID>20261211-4000-8000-0000-000000000413</a:ObjectID>
+<a:Name>级别值快照</a:Name>
+<a:Code>level_value</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本次投递的级别值快照，1 最严重；旧消息为空</a:Comment>
+<a:DataType>INT2</a:DataType>
+<a:Length>2</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211414">
+<a:ObjectID>20261211-4000-8000-0000-000000000414</a:ObjectID>
+<a:Name>分类编码快照</a:Name>
+<a:Code>category_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本次投递的事件分类稳定编码快照；未分类或旧消息为空</a:Comment>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o261211415">
+<a:ObjectID>20261211-4000-8000-0000-000000000415</a:ObjectID>
+<a:Name>分类树路径快照</a:Name>
+<a:Code>category_tree_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本次投递的分类树路径快照，仅用于追溯</a:Comment>
+<a:DataType>VARCHAR(150)</a:DataType>
+<a:Length>150</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
 <o:Column Id="o153">
 <a:ObjectID>0C52ADA7-6702-4A89-8BE4-FCC4DF645243</a:ObjectID>
 <a:Name>创建者ID</a:Name>
@@ -7074,6 +7861,72 @@ INS COLNCOL {3F7E2D1D-7979-4D56-8439-60CE54355AFA}</a:History>
 </c:Column>
 <c:Elements>
 <o:Column Ref="o146"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o261211416">
+<a:ObjectID>20261211-4000-8000-0000-000000000416</a:ObjectID>
+<a:Name>idx_msg_delivery_level_code</a:Name>
+<a:Code>idx_msg_delivery_level_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:IndexColumns>
+<o:IndexColumn Id="o261211417">
+<a:ObjectID>20261211-4000-8000-0000-000000000417</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211411"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211411"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211418">
+<a:ObjectID>20261211-4000-8000-0000-000000000418</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211412"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211412"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o261211419">
+<a:ObjectID>20261211-4000-8000-0000-000000000419</a:ObjectID>
+<a:Name>idx_msg_delivery_category_code</a:Name>
+<a:Code>idx_msg_delivery_category_code</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:IndexColumns>
+<o:IndexColumn Id="o261211420">
+<a:ObjectID>20261211-4000-8000-0000-000000000420</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o261211414"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o261211414"/>
 </c:Elements>
 </o:IndexColumn>
 </c:IndexColumns>
@@ -12297,6 +13150,82 @@ DAT 1790046262</a:History>
 </c:Object1>
 <c:Object2>
 <o:Column Ref="o61"/>
+</c:Object2>
+</o:ReferenceJoin>
+</c:Joins>
+</o:Reference>
+<o:Reference Id="o450">
+<a:ObjectID>20261211-4000-8000-0000-000000000450</a:ObjectID>
+<a:Name>event_source_message_category</a:Name>
+<a:Code>fk_event_source_id__from__msg_event_source</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Cardinality>0..*</a:Cardinality>
+<a:UpdateConstraint>1</a:UpdateConstraint>
+<a:DeleteConstraint>1</a:DeleteConstraint>
+<c:ParentTable>
+<o:Table Ref="o56"/>
+</c:ParentTable>
+<c:ChildTable>
+<o:Table Ref="o46"/>
+</c:ChildTable>
+<c:ParentKey>
+<o:Key Ref="o287"/>
+</c:ParentKey>
+<c:Joins>
+<o:ReferenceJoin Id="o453">
+<a:ObjectID>20261211-4000-8000-0000-000000000453</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Object1>
+<o:Column Ref="o279"/>
+</c:Object1>
+<c:Object2>
+<o:Column Ref="o401"/>
+</c:Object2>
+</o:ReferenceJoin>
+</c:Joins>
+</o:Reference>
+<o:Reference Id="o451">
+<a:ObjectID>20261211-4000-8000-0000-000000000451</a:ObjectID>
+<a:Name>event_level_group_level</a:Name>
+<a:Code>fk_level_group_id__msg_event_level</a:Code>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Cardinality>0..*</a:Cardinality>
+<a:UpdateConstraint>1</a:UpdateConstraint>
+<a:DeleteConstraint>1</a:DeleteConstraint>
+<c:ParentTable>
+<o:Table Ref="o430"/>
+</c:ParentTable>
+<c:ChildTable>
+<o:Table Ref="o460"/>
+</c:ChildTable>
+<c:ParentKey>
+<o:Key Ref="o441"/>
+</c:ParentKey>
+<c:Joins>
+<o:ReferenceJoin Id="o452">
+<a:ObjectID>20261211-4000-8000-0000-000000000452</a:ObjectID>
+<a:CreationDate>1796918400</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1796918400</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Object1>
+<o:Column Ref="o431"/>
+</c:Object1>
+<c:Object2>
+<o:Column Ref="o462"/>
 </c:Object2>
 </o:ReferenceJoin>
 </c:Joins>
