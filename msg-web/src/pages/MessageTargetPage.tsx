@@ -714,7 +714,7 @@ export default function MessageTargetPage() {
             {(fields, { add, remove }) => (
               <Form.Item
                 label="生效条件"
-                extra="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的催办发应急队、聚集的催办发值班经理"
+                extra="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的「未确认」催办发应急队（timeoutKind=unconfirmed）、数据检查的某个检查项只发运维群（policyCode=dcc.check.123）、紧急级别额外抄送（alertLevelId=4）"
               >
                 <Space direction="vertical" size={8} style={{ width: '100%' }}>
                   {fields.map((field) => {
