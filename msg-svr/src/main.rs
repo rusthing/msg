@@ -24,6 +24,10 @@ async fn setup(
     old_pid: Option<u32>,
 ) -> Result<(), anyhow::Error> {
     let db_url = app_config.db.get_url();
+    // 迁移文件在编译期由 `sqlx::migrate!` 嵌进二进制，**新增**一个迁移文件不会让
+    // cargo 察觉（该文件还不是本 crate 的依赖），产物 md5 不变，看起来「编译成功」
+    // 但线上跑不到新迁移。往 `migrations/pgsql` 加文件后，顺手改一下本文件
+    // （例如把本注释的改动带上）逼它重新展开宏。
     db_migrate!(db_url);
 
     setup_id_worker(app_config.id_worker.clone(), changed).await?;
