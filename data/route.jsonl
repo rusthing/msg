@@ -373,3 +373,8 @@
 {"m":"GET","p":"/msg/dead-letter/search/page-ex","a":"authz","g":"006003006"}
 {"m":"GET","p":"/msg/dead-letter/search/{id}","a":"authz","g":"006003006"}
 {"m":"GET","p":"/msg/dead-letter/{id}","a":"authz","g":"006003006"}
+{"m":"GET","p":"/msg/my/inbox/summary","a":"authn"}
+{"m":"GET","p":"/msg/my/inbox/page","a":"authn"}
+{"m":"POST","p":"/msg/my/inbox/read-all","a":"authn"}
+{"m":"POST","p":"/msg/my/inbox/{target_id}/read","a":"authn"}
+{"m":"GET","p":"/msg/my/ws","a":"authn"}

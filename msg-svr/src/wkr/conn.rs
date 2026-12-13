@@ -48,6 +48,10 @@ struct Conn {
 /// 注册表：`目标类别编码` → 该类别下的连接列表
 static CONNS: OnceLock<RwLock<HashMap<String, Vec<Conn>>>> = OnceLock::new();
 
+/// 登录用户连接：`user_id` → 该用户的多个桌面/标签页连接。
+/// 与类别连接分开保存，避免用户通道收到某类别的全量广播。
+static USER_CONNS: OnceLock<RwLock<HashMap<u64, Vec<Conn>>>> = OnceLock::new();
+
 /// 连接序号分配器
 static NEXT_CONN_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -56,6 +60,10 @@ static SHUTDOWN: OnceLock<broadcast::Sender<()>> = OnceLock::new();
 
 fn conns() -> &'static RwLock<HashMap<String, Vec<Conn>>> {
     CONNS.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn user_conns() -> &'static RwLock<HashMap<u64, Vec<Conn>>> {
+    USER_CONNS.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
 fn shutdown_sender() -> &'static broadcast::Sender<()> {
@@ -83,20 +91,40 @@ pub fn close_all() {
 /// 连接任务无论正常退出还是 panic 都不会留下僵尸连接。
 #[derive(Debug)]
 pub struct ConnGuard {
-    category_code: String,
+    kind: ConnKind,
     conn_id: u64,
+}
+
+#[derive(Debug)]
+enum ConnKind {
+    Category(String),
+    User(u64),
 }
 
 impl Drop for ConnGuard {
     fn drop(&mut self) {
-        let mut guard = conns().write().unwrap();
-        let Some(list) = guard.get_mut(&self.category_code) else {
-            return;
-        };
-        list.retain(|conn| conn.id != self.conn_id);
-        // 该类别下一条连接都不剩时，把类别这层也摘掉，别留空壳
-        if list.is_empty() {
-            guard.remove(&self.category_code);
+        match &self.kind {
+            ConnKind::Category(category_code) => {
+                let mut guard = conns().write().unwrap();
+                let Some(list) = guard.get_mut(category_code) else {
+                    return;
+                };
+                list.retain(|conn| conn.id != self.conn_id);
+                // 该类别下一条连接都不剩时，把类别这层也摘掉，别留空壳
+                if list.is_empty() {
+                    guard.remove(category_code);
+                }
+            }
+            ConnKind::User(user_id) => {
+                let mut guard = user_conns().write().unwrap();
+                let Some(list) = guard.get_mut(user_id) else {
+                    return;
+                };
+                list.retain(|conn| conn.id != self.conn_id);
+                if list.is_empty() {
+                    guard.remove(user_id);
+                }
+            }
         }
     }
 }
@@ -118,7 +146,25 @@ pub fn register(category_code: &str, sender: mpsc::Sender<String>) -> ConnGuard 
             sender,
         });
     ConnGuard {
-        category_code: category_code.to_string(),
+        kind: ConnKind::Category(category_code.to_string()),
+        conn_id,
+    }
+}
+
+/// 注册一个已登录用户的桌面连接。同一用户的多个标签页都会收到提醒。
+pub fn register_user(user_id: u64, sender: mpsc::Sender<String>) -> ConnGuard {
+    let conn_id = NEXT_CONN_ID.fetch_add(1, Ordering::Relaxed);
+    user_conns()
+        .write()
+        .unwrap()
+        .entry(user_id)
+        .or_default()
+        .push(Conn {
+            id: conn_id,
+            sender,
+        });
+    ConnGuard {
+        kind: ConnKind::User(user_id),
         conn_id,
     }
 }
@@ -136,6 +182,25 @@ pub fn send(category_code: &str, text: String) -> bool {
         return false;
     };
     push(list, category_code, &text)
+}
+
+/// 向指定用户的所有本实例连接推送。只按服务端解析出的 user_id 查找。
+pub fn send_user(user_id: u64, text: String) -> bool {
+    let guard = user_conns().read().unwrap();
+    let Some(list) = guard.get(&user_id) else {
+        return false;
+    };
+    let mut delivered = false;
+    for conn in list {
+        match conn.sender.try_send(text.clone()) {
+            Ok(()) => delivered = true,
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                warn!(user_id, conn_id = conn.id, "用户通知队列已满，丢弃消息");
+            }
+            Err(mpsc::error::TrySendError::Closed(_)) => {}
+        }
+    }
+    delivered
 }
 
 /// 把一份内容塞进一组连接的待发队列
@@ -159,10 +224,17 @@ fn push(list: &[Conn], category_code: &str, text: &str) -> bool {
 
 /// # 当前连接总数（含同一目标的多条连接）
 pub fn connection_count() -> usize {
-    conns()
+    let category = conns()
         .read()
         .unwrap()
         .values()
         .map(Vec::len)
-        .sum()
+        .sum::<usize>();
+    let user = user_conns()
+        .read()
+        .unwrap()
+        .values()
+        .map(Vec::len)
+        .sum::<usize>();
+    category + user
 }

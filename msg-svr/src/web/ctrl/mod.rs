@@ -13,5 +13,6 @@ pub mod msg_message_ctrl;
 pub mod msg_message_queue_ctrl;
 pub mod msg_message_target_channel_ctrl;
 pub mod msg_message_target_ctrl;
+pub mod msg_my_inbox_ctrl;
 pub mod msg_target_category_channel_ctrl;
 pub mod msg_target_category_ctrl;

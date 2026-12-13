@@ -8946,6 +8946,70 @@ INS COLNCOL {63A0DB2D-3EDA-4863-81BB-88A52566925E}</a:History>
 </o:IndexColumn>
 </c:IndexColumns>
 </o:Index>
+<o:Index Id="o261211513">
+<a:ObjectID>713EDF5F-64E5-46CF-91A7-3D3079F4A1F4</a:ObjectID>
+<a:Name>idx_msg_delivery_target_inbox</a:Name>
+<a:Code>idx_msg_delivery_target_inbox</a:Code>
+<a:CreationDate>1797199088</a:CreationDate>
+<a:Creator>TRAE</a:Creator>
+<a:ModificationDate>1797199088</a:ModificationDate>
+<a:Modifier>TRAE</a:Modifier>
+<a:GlobalObjectID/>
+<c:IndexColumns>
+<o:IndexColumn Id="o261211514">
+<a:ObjectID>8DFA8ED6-7D54-4B6A-9BF7-AB8AC76268BA</a:ObjectID>
+<a:CreationDate>1797199088</a:CreationDate>
+<a:Creator>TRAE</a:Creator>
+<a:ModificationDate>1797199088</a:ModificationDate>
+<a:Modifier>TRAE</a:Modifier>
+<c:Column>
+<o:Column Ref="o209"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o209"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211515">
+<a:ObjectID>C4DB2190-8C36-4737-853D-2287A5C7775F</a:ObjectID>
+<a:CreationDate>1797199088</a:CreationDate>
+<a:Creator>TRAE</a:Creator>
+<a:ModificationDate>1797199088</a:ModificationDate>
+<a:Modifier>TRAE</a:Modifier>
+<c:Column>
+<o:Column Ref="o210"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o210"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211516">
+<a:ObjectID>D6D1540A-D11B-431D-81EE-C8A32C18371C</a:ObjectID>
+<a:CreationDate>1797199088</a:CreationDate>
+<a:Creator>TRAE</a:Creator>
+<a:ModificationDate>1797199088</a:ModificationDate>
+<a:Modifier>TRAE</a:Modifier>
+<c:Column>
+<o:Column Ref="o211"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o211"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o261211517">
+<a:ObjectID>90625985-55BD-4B05-9934-F63AB2422198</a:ObjectID>
+<a:CreationDate>1797199088</a:CreationDate>
+<a:Creator>TRAE</a:Creator>
+<a:ModificationDate>1797199088</a:ModificationDate>
+<a:Modifier>TRAE</a:Modifier>
+<c:Column>
+<o:Column Ref="o213"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o213"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
 </c:Indexes>
 <c:PrimaryKey>
 <o:Key Ref="o216"/>

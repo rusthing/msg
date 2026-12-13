@@ -705,6 +705,17 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
         let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels)
             .await
             .map_err(|e| NatsError::Handle(format!("展开投递目标失败: {e}")))?;
+        publish_desktop_notification(
+            msg,
+            &message_msg,
+            &title,
+            &content,
+            ext.as_deref(),
+            now_ms,
+            None,
+            &expanded,
+        )
+        .await;
         publish_best_effort(
             msg,
             &message_msg,
@@ -942,6 +953,9 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
     tx.commit()
         .await
         .map_err(|e| NatsError::Handle(format!("提交投递事务失败: {e}")))?;
+
+    // 持久化消息的桌面提醒等渠道回执确认目标可达后再发送，避免弹出最终失败、
+    // 收件箱里也不可见的通知。触发点见 deliver_result::refresh_target。
 
     // ── 9. 发布投递任务 ──
 
@@ -1526,9 +1540,55 @@ fn build_task(
     }
 }
 
+/// 将本次展开中的具体用户去重后发给桌面通道。
+///
+/// 只处理 `user` 类别；role/org 已由目标展开器转换成用户。非用户目标（大屏、
+/// 定位卡等）绝不进入个人通知。是否配置短信/邮件等业务渠道不影响桌面提醒。
+async fn publish_desktop_notification(
+    msg: &MessageCache,
+    message_msg: &MessageMsg,
+    title: &str,
+    content: &str,
+    ext: Option<&str>,
+    receive_ms: u64,
+    delivery_id: Option<u64>,
+    expanded: &ExpandOutcome,
+) {
+    let mut recipients = expanded
+        .targets
+        .iter()
+        .filter(|target| target.category_code == "user")
+        .filter_map(|target| target.target_id.parse::<u64>().ok())
+        .collect::<Vec<_>>();
+    recipients.sort_unstable();
+    recipients.dedup();
+    if recipients.is_empty() {
+        return;
+    }
+
+    wkr::desktop::publish(&wkr::desktop::DesktopNotification {
+        recipients,
+        delivery_id,
+        event_code: msg.event_code.clone(),
+        category_code: msg.category.code.clone(),
+        event_source_code: msg.source.code.clone(),
+        level_code: message_msg.level_code.clone(),
+        level_value: message_msg.level_value,
+        level_group_code: message_msg.level_group_code.clone(),
+        alarm_category: Some(msg.category.alarm),
+        title: title.to_string(),
+        content: content.to_string(),
+        ext: ext.map(str::to_string),
+        business_id: message_msg.business_id,
+        business_trigger_ms: message_msg.business_trigger_ms,
+        receive_ms,
+    })
+    .await;
+}
+
 /// # 非持久化消息的投递
 ///
-/// 不写任何表、不做幂等、不回写状态：按展开后的目标 × 渠道直接发，
+/// 不写任何表、不做幂等、不回写状态：按展开后的目标 × 渠道直接发。
 /// 发不出去只打日志。这类消息语义就是 at-most-once。
 ///
 /// 展不开的目标（0 人 / 全部无地址）在这里没有表可落，只打一条 warn：

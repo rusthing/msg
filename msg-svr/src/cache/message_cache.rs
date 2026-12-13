@@ -156,6 +156,8 @@ pub struct CategoryCache {
     pub code: String,
     /// 名称
     pub name: String,
+    /// 是否属于 alarm 类别子树（含 alarm 事件来源下的分类）
+    pub alarm: bool,
 }
 
 /// # 缓存的渠道配置
@@ -455,25 +457,43 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
             })
             .collect();
 
-    let categories: HashMap<u64, CategoryCache> = MsgMessageCategorySvc::list_by_query_dto(
+    let category_rows = MsgMessageCategorySvc::list_by_query_dto(
         MsgMessageCategoryQueryDto::default(),
         Some(db.as_ref()),
     )
     .await?
     .extra
-    .unwrap_or_default()
-    .into_iter()
-    .map(|m| {
-        (
-            m.id.0,
-            CategoryCache {
-                id: m.id.0,
-                code: m.code,
-                name: m.name,
-            },
-        )
-    })
-    .collect();
+    .unwrap_or_default();
+    let alarm_source_ids = sources
+        .iter()
+        .filter(|(_, source)| source.code == "alarm")
+        .map(|(id, _)| *id as i64)
+        .collect::<HashSet<_>>();
+    let alarm_category_ids = crate::wkr::desktop::alarm_category_ids(
+        category_rows.iter().map(|m| {
+            (
+                m.id.0 as i64,
+                m.event_source_id.map(|id| id.0 as i64),
+                m.code.clone(),
+                m.parent_code.clone(),
+            )
+        }),
+        &alarm_source_ids,
+    );
+    let categories: HashMap<u64, CategoryCache> = category_rows
+        .into_iter()
+        .map(|m| {
+            (
+                m.id.0,
+                CategoryCache {
+                    alarm: alarm_category_ids.contains(&(m.id.0 as i64)),
+                    id: m.id.0,
+                    code: m.code,
+                    name: m.name,
+                },
+            )
+        })
+        .collect();
 
     // ── 目标类别（只做分类标签，渠道不在这里） ──
 

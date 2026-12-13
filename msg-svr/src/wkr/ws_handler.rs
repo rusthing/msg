@@ -38,12 +38,13 @@ use crate::dao::{MsgChannelDao, MsgTargetCategoryChannelDao, MsgTargetCategoryDa
 use crate::wkr::conn;
 use axum::extract::Query;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use msg_api::cst::ChannelCode;
 use robotech::db::get_db_conn;
+use robotech::web::ctrl_utils::get_current_user_id;
 use serde::Deserialize;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -80,6 +81,18 @@ pub async fn upgrade(ws: WebSocketUpgrade, Query(query): Query<WsQuery>) -> Resp
     }
 
     ws.on_upgrade(move |socket| handle(socket, category_code))
+}
+
+/// 桌面登录用户通道。浏览器同源 WebSocket 自动携带 HttpOnly Cookie，
+/// 网关鉴权后注入身份头；这里不接受 query 中的 userId/access_token。
+pub async fn upgrade_user(
+    ws: WebSocketUpgrade,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let user_id = get_current_user_id(&headers)
+        .map(|id| id.0)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    Ok(ws.on_upgrade(move |socket| handle_user(socket, user_id)))
 }
 
 /// 校验握手令牌
@@ -245,4 +258,48 @@ async fn handle(socket: WebSocket, category_code: String) {
         "大屏已断开: category={category_code}, 当前连接数={}",
         conn::connection_count()
     );
+}
+
+/// 登录用户连接只收服务端推送；客户端发来的任何内容都忽略。
+async fn handle_user(socket: WebSocket, user_id: u64) {
+    let config = get_msg_config();
+    let (sender, mut receiver) = mpsc::channel::<String>(config.ws.send_queue_size.max(1));
+    let _guard = conn::register_user(user_id, sender);
+    let mut shutdown = conn::shutdown_receiver();
+    let (mut sink, mut stream) = socket.split();
+    let mut ticker =
+        tokio::time::interval(Duration::from_secs(config.ws.ping_interval_secs.max(1)));
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    info!("桌面通知通道已连接: user_id={user_id}");
+
+    loop {
+        tokio::select! {
+            incoming = stream.next() => match incoming {
+                None | Some(Ok(Message::Close(_))) => break,
+                Some(Ok(_)) => {}
+                Some(Err(e)) => {
+                    debug!("桌面通知通道读取出错: user_id={user_id}, error={e}");
+                    break;
+                }
+            },
+            outgoing = receiver.recv() => match outgoing {
+                Some(text) => {
+                    if sink.send(Message::Text(text.into())).await.is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
+            _ = ticker.tick() => {
+                if sink.send(Message::Ping(Bytes::new())).await.is_err() {
+                    break;
+                }
+            },
+            _ = shutdown.recv() => {
+                let _ = sink.send(Message::Close(None)).await;
+                break;
+            }
+        }
+    }
+    info!("桌面通知通道已断开: user_id={user_id}");
 }

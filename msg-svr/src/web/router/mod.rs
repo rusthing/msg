@@ -13,5 +13,6 @@ mod msg_message_queue_router;
 mod msg_message_router;
 mod msg_message_target_channel_router;
 mod msg_message_target_router;
+mod msg_my_inbox_router;
 mod msg_target_category_channel_router;
 mod msg_target_category_router;

@@ -646,6 +646,16 @@ target_category_id
 );
 
 /*==============================================================*/
+/* Index: idx_msg_delivery_target_inbox                         */
+/*==============================================================*/
+create index idx_msg_delivery_target_inbox on msg_delivery_target (
+target_category_id,
+target_id,
+deliver_target_status,
+create_ms
+);
+
+/*==============================================================*/
 
 /* Table: msg_event_source                                      */
 /*==============================================================*/
