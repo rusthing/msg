@@ -1,26 +1,57 @@
 /*
- * 联邦窗口的布局兜底。
- *
- * antd 令牌由 ConfigProvider 按 props.theme 生成（见 theme-config.tsx），
- * 这里只负责让内容区填满窗口、跟随滚动，并给暗色一个正确的画布底色——
- * 否则 ConfigProvider 还没渲染完时窗口会闪一下白底。
+ * 联邦模式的暗色令牌：只在联邦根节点作用域内覆盖 @theme 变量，
+ * 不影响独立站。令牌名与 styles.css 的 @theme 一一对应。
  */
 .msg-federated {
-  min-height: 100%;
+  /* 宿主给的是固定高度的窗口内容区：根节点必须给出确定高度，
+     否则外壳的 h-full 落不到窗口上，侧栏会按视口高度铺开。 */
   height: 100%;
-  background: var(--msg-bg);
-  color: var(--msg-text);
-  /* antd 弹层按应用根节点定位（见 lib/theme-config.tsx）：根节点必须是定位祖先，
-     否则下拉框的坐标算在根节点、画在窗口外层，看起来就是「位置错位」。 */
-  position: relative;
-  isolation: isolate;
+  min-height: 100%;
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 .msg-federated[data-theme='dark'] {
+  --color-canvas: #17191c;
+  --color-surface: #212429;
+  --color-sunken: #1c1f23;
+  --color-line: #343a41;
+  --color-line-strong: #4a525c;
+
+  --color-ink: #eef0f2;
+  --color-ink-soft: #c3c9d0;
+  --color-muted: #9aa3ad;
+
+  --color-accent: #7fa8f5;
+  --color-accent-strong: #a9c6ff;
+  --color-accent-soft: #1c2c4a;
+  --color-on-accent: #101a2c;
+
+  --color-success: #5ad39a;
+  --color-success-soft: #17392a;
+  --color-danger: #ff8e82;
+  --color-danger-soft: #43211e;
+  --color-on-danger: #2a1210;
+
+  --color-warn: #e8b45a;
+  --color-warn-soft: #3d2f16;
+  --color-info: #8db0ff;
+  --color-info-soft: #1d2b4a;
+
+  --color-violet: #b39cff;
+  --color-violet-soft: #2c2447;
+
+  /* 层次增强令牌（暗色）：分组淡底 / 引导线 / 焦点环 / 行 hover */
+  --color-group-head: #282f3a;
+  --color-guide: #3b424c;
+  --color-focus: #7fa8f5;
+  --color-row-hover: #2b323d;
+
+  --radius-panel: 14px;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 60%);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 40%), 0 24px 48px -24px rgb(0 0 0 / 70%);
   color-scheme: dark;
 }
 
-/* 联邦入口不渲染独立站的外层 Header，让 AppLayout 的 Sider + Content 直接贴窗口 */
-.msg-federated .ant-layout {
-  min-height: 100%;
-}
+/* 联邦窗口下用户信息与登出统一由 uiam 宿主顶栏承载，隐藏子应用自己的账号入口 */
+.msg-federated [data-federated-hide-user] { display: none !important; }

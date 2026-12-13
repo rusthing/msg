@@ -20,24 +20,24 @@
  */
 
 import type { ReactNode } from 'react';
-import type { ColumnsType } from 'antd/es/table';
-import { Button } from 'antd';
 import {
-  AimOutlined,
-  ApiOutlined,
-  ApartmentOutlined,
-  BarsOutlined,
-  CloudUploadOutlined,
-  FileTextOutlined,
-  FlagOutlined,
-  LinkOutlined,
-  MessageOutlined,
-  NotificationOutlined,
-  ProfileOutlined,
-  TagsOutlined,
-  TeamOutlined,
-  WarningOutlined,
-} from '@ant-design/icons';
+  Crosshair,
+  RadioTower,
+  Building2,
+  Menu as MenuIcon,
+  CloudUpload,
+  FileText,
+  Flag,
+  Link2,
+  MessageSquare,
+  Send,
+  ListChecks,
+  Tags,
+  Users,
+  TriangleAlert,
+} from 'lucide-react';
+import { Button } from '../components/Button';
+import type { ColumnsType } from '../components/table-types';
 import { deliveryApi } from '../api/delivery';
 import { CHANNEL_TYPES } from '../lib/channel-options';
 import { deadLetterApi } from '../api/deadLetter';
@@ -300,7 +300,7 @@ const eventSource: EntityConfig = {
   name: '事件来源',
   title: '事件来源',
   desc: '谁在发消息：按应用登记来源，消息定义必须挂在某个来源下',
-  icon: <ApiOutlined />,
+  icon: <RadioTower size={16} />,
   group: 'definition',
   hideUpdateTime: true,
   fields: codeNameRemarkFields(),
@@ -313,7 +313,7 @@ const messageCategory: EntityConfig = {
   name: '事件分类',
   title: '事件分类',
   desc: '事件来源下的业务分类；全局类别为历史兼容。外部注册行只读，不提供编辑/删除',
-  icon: <TagsOutlined />,
+  icon: <Tags size={16} />,
   group: 'definition',
   sourceField: 'eventSourceId',
   hideUpdateTime: true,
@@ -367,7 +367,8 @@ const messageCategory: EntityConfig = {
       width: 90,
       defaultValue: false,
       dbDefault: true,
-      tip: '归档后不再用于新配置，历史消息仍保留关联',
+      readOnly: true,
+      tip: '归档状态由注册同步维护；历史消息仍保留关联',
     },
   ],
 };
@@ -379,7 +380,7 @@ export const eventLevelGroup: EntityConfig = {
   name: '分级体系',
   title: '事件分级体系',
   desc: '事件级别的分组；外部字典只读。维护入口已合并到「事件级别」页面',
-  icon: <FlagOutlined />,
+  icon: <Flag size={16} />,
   group: 'configuration',
   hideInMenu: true,
   hideUpdateTime: true,
@@ -387,7 +388,7 @@ export const eventLevelGroup: EntityConfig = {
   fields: [
     ...codeNameRemarkFields(),
     { key: 'external', label: '外部注册', kind: 'bool', width: 100, defaultValue: false, dbDefault: true, inForm: false },
-    { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
+    { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true, readOnly: true },
   ],
 };
 
@@ -398,7 +399,7 @@ const eventLevel: EntityConfig = {
   name: '事件级别',
   title: '事件级别',
   desc: '上方选择分级体系，下方查看该组级别；值越小越严重，颜色用于事件标识。外部字典不提供新增、编辑、删除',
-  icon: <FlagOutlined />,
+  icon: <Flag size={16} />,
   group: 'configuration',
   readOnly: true,
   fields: [
@@ -423,7 +424,7 @@ const eventLevel: EntityConfig = {
     },
     { key: 'remark', label: '备注', kind: 'text', width: 200, maxLength: 200, ellipsis: true },
     { key: 'external', label: '外部注册', kind: 'bool', width: 100, inForm: false },
-    { key: 'archived', label: '归档标记', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
+    { key: 'archived', label: '归档标记', kind: 'bool', width: 90, defaultValue: false, dbDefault: true, readOnly: true },
   ],
 };
 
@@ -434,7 +435,7 @@ const targetCategory: EntityConfig = {
   name: '目标类别',
   title: '目标类别',
   desc: '收消息的对象类型（用户 / 角色 / 分组 / 大屏 / 定位卡）；是否允许广播、目标标识从哪取由类别声明，渠道绑定决定最终从哪发出去',
-  icon: <TeamOutlined />,
+  icon: <Users size={16} />,
   group: 'definition',
   hideUpdateTime: true,
   fields: [
@@ -465,7 +466,7 @@ const channel: EntityConfig = {
   name: '渠道',
   title: '投递渠道',
   desc: '真正发消息的通道（大屏 / 定位卡 / 短信 / 邮件）；渠道类型决定用什么方式发送，以及这里显示哪些配置项',
-  icon: <NotificationOutlined />,
+  icon: <Send size={16} />,
   group: 'definition',
   hideUpdateTime: true,
   modalWidth: 780,
@@ -509,7 +510,7 @@ const message: EntityConfig = {
   name: '消息定义',
   title: '消息定义',
   desc: '一个事件编码对应一条消息定义：模板决定最终文案，目标决定发给谁',
-  icon: <MessageOutlined />,
+  icon: <MessageSquare size={16} />,
   group: 'definition',
   sourceField: 'eventSourceId',
   hideUpdateTime: true,
@@ -595,7 +596,7 @@ const messageTarget: EntityConfig = {
   name: '消息目标',
   title: '消息目标',
   desc: '这条消息发给哪些目标类别；目标标识留空表示该类别下的全部目标，定位卡的卡号由事件标签决定',
-  icon: <ApartmentOutlined />,
+  icon: <Building2 size={16} />,
   group: 'definition',
   fields: [
     { key: 'messageId', label: '消息', kind: 'ref', ref: 'message', width: 200, required: true, searchable: true },
@@ -632,7 +633,7 @@ const messageTargetChannel: EntityConfig = {
   name: '目标渠道绑定',
   title: '目标渠道绑定',
   desc: '投递只认这里的显式绑定；维护入口已合并进「消息目标」的新增/编辑弹窗，本页不再出现在侧边栏',
-  icon: <LinkOutlined />,
+  icon: <Link2 size={16} />,
   group: 'definition',
   hideInMenu: true,
   readOnly: true,
@@ -657,7 +658,7 @@ const targetCategoryChannel: EntityConfig = {
   name: '默认渠道集',
   title: '默认渠道集',
   desc: '新建消息目标时的渠道预填模板；投递只认目标上显式绑定的渠道，这里不再做运行时兜底',
-  icon: <LinkOutlined />,
+  icon: <Link2 size={16} />,
   group: 'definition',
   fields: [
     {
@@ -688,7 +689,7 @@ const delivery: EntityConfig = {
   name: '投递',
   title: '投递记录',
   desc: '一条消息的一次业务触发；业务编号加上业务发生时间唯一，用于判重',
-  icon: <CloudUploadOutlined />,
+  icon: <CloudUpload size={16} />,
   group: 'delivery',
   readOnly: true,
   searchEndpoint: true,
@@ -835,8 +836,8 @@ const delivery: EntityConfig = {
    */
   extraActions: (record, ctx) => (
     <Button
-      type="link"
-      size="small"
+      variant="ghost"
+      size="xs"
       onClick={() =>
         ctx.confirm({
           title: '再次投递这条消息？',
@@ -873,7 +874,7 @@ const deliveryTarget: EntityConfig = {
   name: '投递目标',
   title: '投递目标',
   desc: '一次投递按目标类别展开出的具体目标；目标标识为空表示按类别广播',
-  icon: <AimOutlined />,
+  icon: <Crosshair size={16} />,
   group: 'delivery',
   readOnly: true,
   displayLabel: (row) => `${row.targetId ? String(row.targetId) : '全部目标'} · #${row.id}`,
@@ -921,7 +922,7 @@ const deliveryChannel: EntityConfig = {
   name: '投递渠道任务',
   title: '投递渠道任务',
   desc: '一个投递目标加一个渠道就是一条发送任务；每次发送尝试都会在「渠道投递日志」里留一条记录',
-  icon: <ApiOutlined />,
+  icon: <RadioTower size={16} />,
   group: 'delivery',
   readOnly: true,
   displayLabel: (row) => `渠道 #${String(row.channelId)} · ${String(row.address ?? '')}`.trim(),
@@ -949,7 +950,7 @@ const deliveryChannelLog: EntityConfig = {
   name: '渠道投递日志',
   title: '渠道投递日志',
   desc: '每次发送尝试一条：接收 → 发送 → 完成，失败原因写在详情里',
-  icon: <FileTextOutlined />,
+  icon: <FileText size={16} />,
   group: 'delivery',
   readOnly: true,
   modalWidth: 820,
@@ -1008,7 +1009,7 @@ const deadLetter: EntityConfig = {
   name: '死信',
   title: '死信',
   desc: '重投达到上限后转入 dlq.<原主题> 再落库的负载；排查完用行内「标记已处理」收口',
-  icon: <WarningOutlined />,
+  icon: <TriangleAlert size={16} />,
   group: 'delivery',
   readOnly: true,
   modalWidth: 820,
@@ -1071,7 +1072,7 @@ const messageQueue: EntityConfig = {
   name: '消息队列',
   title: '消息队列',
   desc: '消息中心订阅的业务主题：业务方往这里发事件，系统按订阅接收',
-  icon: <ProfileOutlined />,
+  icon: <ListChecks size={16} />,
   group: 'queue',
   hideUpdateTime: true,
   fields: [
@@ -1089,7 +1090,7 @@ const deliveryQueue: EntityConfig = {
   name: '投递队列',
   title: '投递队列',
   desc: '每个渠道对应一条投递主题，名称固定为 msg.delivery.<渠道类型>，系统会校验前缀和渠道是否存在',
-  icon: <BarsOutlined />,
+  icon: <MenuIcon size={16} />,
   group: 'queue',
   hideUpdateTime: true,
   fields: [

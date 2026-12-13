@@ -12,11 +12,10 @@
  * 不同的是下面的等宽字体类名。
  */
 
-import { Button, Tag, Typography, theme as antdTheme } from 'antd';
+import { Button, Badge } from '@/components/ui/primitives';
 import OptionButtons from './OptionButtons';
 import { useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ChangeEvent } from 'react';
-import { useThemeMode } from '../lib/theme-config';
 import {
   DEFAULT_ENGINE,
   DEFAULT_TEMPLATE_TYPES,
@@ -112,8 +111,7 @@ export default function TemplateEditor({
   const [formatError, setFormatError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
-  const dark = useThemeMode();
-  const { token } = antdTheme.useToken();
+  const dark = false;
   const tokenStyle = dark ? TOKEN_STYLE_DARK : TOKEN_STYLE_LIGHT;
 
   const emitHeader =
@@ -156,9 +154,7 @@ export default function TemplateEditor({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Typography.Text strong style={{ fontSize: 12 }}>
-          模板类型
-        </Typography.Text>
+        <span className="text-[12px] font-medium text-ink-soft">模板类型</span>
         <OptionButtons
           ariaLabel="模板类型"
           value={parts.engine}
@@ -168,25 +164,19 @@ export default function TemplateEditor({
           }}
           options={options.map((item) => ({ value: item.value, label: item.label }))}
         />
-        <Tag
-          className={MONO_CLASS}
-          color={parts.engine === 'minijinja' ? 'blue' : 'default'}
-          style={{ marginInlineEnd: 0 }}
-        >
+        <Badge mono tone={parts.engine === 'minijinja' ? 'info' : 'neutral'}>
           @engine: {parts.engine}
-        </Tag>
-        {!knownType && <Tag color="warning">未登记引擎</Tag>}
-        {readOnly && <Tag>只读</Tag>}
+        </Badge>
+        {!knownType && <Badge tone="warn">未登记引擎</Badge>}
+        {readOnly && <Badge>只读</Badge>}
       </div>
 
       {showTypeHelp && current && (
-        <div style={{ fontSize: 12, lineHeight: 1.6, color: token.colorTextSecondary }}>
+        <div className="text-[12px] leading-relaxed text-muted">
           <div>{current.description}</div>
           {current.syntax && (
-            <div style={{ marginTop: 2 }}>
-              <Typography.Text code style={{ fontSize: 12 }}>
-                {current.syntax}
-              </Typography.Text>
+            <div className="mt-0.5">
+              <code className="msg-mono rounded bg-sunken px-1 py-0.5 text-[12px]">{current.syntax}</code>
             </div>
           )}
         </div>
@@ -195,10 +185,10 @@ export default function TemplateEditor({
       <div
         style={{
           position: 'relative',
-          border: `1px solid ${focused ? token.colorPrimary : token.colorBorder}`,
-          borderRadius: 6,
-          background: readOnly ? token.colorBgLayout : token.colorBgContainer,
-          boxShadow: focused ? `0 0 0 2px ${token.colorPrimaryBg}` : 'none',
+          border: `1px solid ${focused ? 'var(--color-accent)' : 'var(--color-line-strong)'}`,
+          borderRadius: 8,
+          background: readOnly ? 'var(--color-sunken)' : 'var(--color-surface)',
+          boxShadow: focused ? '0 0 0 2px color-mix(in srgb, var(--color-accent) 15%, transparent)' : 'none',
           transition: 'border-color 0.2s, box-shadow 0.2s',
         }}
       >
@@ -216,7 +206,7 @@ export default function TemplateEditor({
             wordBreak: 'break-word',
             overflow: 'hidden',
             pointerEvents: 'none',
-            color: token.colorText,
+            color: 'var(--color-ink)',
             tabSize: 2,
           }}
         >
@@ -257,7 +247,7 @@ export default function TemplateEditor({
             background: 'transparent',
             color: 'transparent',
             WebkitTextFillColor: 'transparent',
-            caretColor: token.colorText,
+            caretColor: 'var(--color-ink)',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
             overflow: 'auto',
@@ -268,30 +258,23 @@ export default function TemplateEditor({
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {showJsonFormat && (
-          <Button size="small" disabled={readOnly} onClick={handleFormat}>
+          <Button size="xs" disabled={readOnly} onClick={handleFormat}>
             格式化 JSON
           </Button>
         )}
         {formatError ? (
-          <Typography.Text type="danger" style={{ fontSize: 12, lineHeight: 1.5 }}>
-            {formatError}
-          </Typography.Text>
+          <span className="text-[12px] leading-relaxed text-danger">{formatError}</span>
         ) : (
           (isJsonTemplate || jsonLike) &&
           !readOnly && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              占位符会原样保留
-            </Typography.Text>
+            <span className="text-[12px] text-muted">占位符会原样保留</span>
           )
         )}
         <span style={{ marginLeft: 'auto' }} />
         {showCount && maxLength !== undefined && (
-          <Typography.Text
-            type={totalLength > maxLength ? 'danger' : 'secondary'}
-            style={{ fontSize: 12 }}
-          >
+          <span className={totalLength > maxLength ? 'text-[12px] text-danger' : 'text-[12px] text-muted'}>
             {totalLength} / {maxLength}
-          </Typography.Text>
+          </span>
         )}
       </div>
     </div>

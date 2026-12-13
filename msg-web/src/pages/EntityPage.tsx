@@ -15,18 +15,22 @@
  *    时间范围筛选需要 QueryDto 支持区间参数，当前后端契约未提供，前端不伪造。
  */
 
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { Plus, RotateCcw, Search } from 'lucide-react';
+import { Hint } from '@/components/ui/primitives';
 import {
-  App as AntdApp,
   Alert,
   Button,
   Card,
   Col,
   DatePicker,
   Descriptions,
+  Drawer,
   Empty,
-  Form,
   Grid,
   Input,
+  Modal,
   Row as AntRow,
   Select,
   Space,
@@ -35,14 +39,11 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from 'antd';
-import { Modal, Drawer } from '../lib/federated-overlay';
-import type { FormInstance, FormRule } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { PlusOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
-import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+} from '../components/ui/compat';
+import { useConfirm, useToast } from '@/components/ui/overlay';
+import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
+import { Form, FormItem as FormField, type FormInstance, type FormRule } from '../components/form';
+import type { ColumnsType } from '../components/table-types';
 import { crudOf } from '../api/crud';
 import { apiGetPage, type QueryParams } from '../api/client';
 import type { Row as MsgRow } from '../api/types';
@@ -64,14 +65,7 @@ import { usePagedQuery } from '../hooks/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
 import { useRefOptions, type RefOptions } from '../hooks/useRefOptions';
-import {
-  EMPTY,
-  errorMessage,
-  formatMs,
-  orDash,
-  prettyJson,
-  shortId,
-} from '../utils/format';
+import { EMPTY, datetimeLocalToMs, errorMessage, formatMs, msToDatetimeLocal, orDash, prettyJson, shortId } from '../utils/format';
 import { validateJsonTemplate, validateJsonText, validateTemplate } from '../utils/validation';
 
 /** 表单值：日期控件给 Dayjs，其余按原样存 */
@@ -119,7 +113,7 @@ function toFormValues(fields: FieldConfig[], record: MsgRow | null): FormValues 
     }
     const raw = record?.[field.key];
     if (field.kind === 'ms') {
-      values[field.key] = raw ? dayjs(Number(raw)) : undefined;
+      values[field.key] = raw ? msToDatetimeLocal(String(raw)) : undefined;
     } else if (field.kind === 'bool') {
       values[field.key] = raw === undefined ? Boolean(field.defaultValue) : Boolean(raw);
     } else if (raw === undefined || raw === null) {
@@ -163,7 +157,7 @@ function toSubmitBody(
     const value = values[field.key];
     if (field.kind === 'ms') {
       if (value) {
-        body[field.key] = String((value as Dayjs).valueOf());
+        body[field.key] = datetimeLocalToMs(String(value));
       }
       continue;
     }
@@ -211,7 +205,7 @@ function TemplateTabPane({
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-        <Tag color={configured ? 'blue' : 'default'} style={{ marginInlineEnd: 0 }}>
+        <Tag color={configured ? 'blue' : 'default'}>
           {configured ? '已配置' : '未配置（NULL）'}
         </Tag>
         <Button
@@ -227,7 +221,7 @@ function TemplateTabPane({
           清空后保存会删除已保存的模板
         </Typography.Text>
       </div>
-      <Form.Item
+      <FormField
         name={field.key}
         rules={rules}
         // 输入过程中不校验，避免刚敲一个 `{` 就整片标红；失焦和保存时仍会校验
@@ -236,7 +230,7 @@ function TemplateTabPane({
         style={{ marginBottom: 0 }}
       >
         {children}
-      </Form.Item>
+      </FormField>
     </>
   );
 }
@@ -568,7 +562,8 @@ export default function EntityPage({
   sectionTitle,
   onDeleted,
 }: EntityPageProps) {
-  const { message, modal } = AntdApp.useApp();
+  const toast = useToast();
+  const confirmAction = useConfirm();
   const screens = Grid.useBreakpoint();
   // 首帧 breakpoint 还没算出来，按桌面处理；窄屏下再取消操作列固定，避免固定列吃掉大半屏
   const isDesktop = screens.lg !== false;
@@ -600,7 +595,12 @@ export default function EntityPage({
   const [editing, setEditing] = useState<MsgRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<MsgRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MsgRow | null>(null);
+  const [auditPassword, setAuditPassword] = useState('');
+  const [auditError, setAuditError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [form] = Form.useForm<FormValues>();
+  const channelTypeValue = Form.useWatch('channelType', form);
 
   /** 表单里出现的外键，一次性把选项拉齐 */
   const refKeys = useMemo(
@@ -734,7 +734,7 @@ export default function EntityPage({
         }
         continue;
       }
-      // antd 的 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
+      // 原生 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
       params[field.key] = field.kind === 'bool' ? value === 'true' || value === true : value;
     }
     search(params);
@@ -775,7 +775,7 @@ export default function EntityPage({
   /**
    * 把值灌进表单
    *
-   * antd 的 `setFieldsValue` 泛型是 `RecursivePartial<Values>`，与这里的通用
+   * 表单的 `setFieldsValue` 泛型是 `RecursivePartial<Values>`，与这里的通用
    * `Record<string, unknown>` 对不上；值的形状由 `toFormValues` 保证，转一次类型即可。
    */
   const applyFormValues = (values: FormValues) => {
@@ -825,40 +825,43 @@ export default function EntityPage({
     try {
       if (editing) {
         await api.modify({ ...body, id: editing.id });
-        message.success('修改成功');
+        toast.success('修改成功');
       } else {
         await api.add(body);
-        message.success('新增成功');
+        toast.success('新增成功');
       }
       setFormOpen(false);
       reload();
     } catch (reason) {
-      message.error(errorMessage(reason));
+      toast.error(errorMessage(reason));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = (record: MsgRow) => {
-    modal.confirm({
-      title: `删除这条${config.name}？`,
-      content: '删除后不可恢复；如果还有其他记录在引用它，删除会被阻止，请先处理这些记录。',
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await api.remove(record.id);
-          message.success('删除成功');
-          onDeleted?.(record);
-          reload();
-        } catch (reason) {
-          message.error(errorMessage(reason));
-          // 抛回给 Modal：删除失败时保持弹窗，用户可以重试
-          throw reason;
-        }
-      },
-    });
+    setAuditPassword('');
+    setAuditError('');
+    setDeleteTarget(record);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || !auditPassword.trim()) return;
+    setDeleting(true);
+    setAuditError('');
+    try {
+      await verifyAuditPassword(auditPassword);
+      await api.remove(deleteTarget.id);
+      toast.success('删除成功');
+      onDeleted?.(deleteTarget);
+      setDeleteTarget(null);
+      setAuditPassword('');
+      reload();
+    } catch (reason) {
+      setAuditError(errorMessage(reason));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   /** 表格里直接切开关：只改这一个字段 */
@@ -871,25 +874,29 @@ export default function EntityPage({
    * 行内附加操作要用到的三件事
    *
    * 元数据只描述「这个动作是什么」，刷新 / 提示 / 确认必须由页面提供：
-   * 那里才有 `usePagedQuery` 的 `reload`、antd 的 message 与 modal。
+   * 那里才有 `usePagedQuery` 的 `reload`、统一 Toast 与确认框。
    */
   const rowActionContext: RowActionContext = {
     reload,
     notify: (type, text) => {
       if (type === 'success') {
-        message.success(text);
+        toast.success(text);
       } else {
-        message.error(text);
+        toast.error(text);
       }
     },
-    confirm: (options) => {
-      modal.confirm({
+    confirm: async (options) => {
+      const accepted = await confirmAction({
         title: options.title,
-        content: options.content,
-        okText: options.okText ?? '确定',
-        cancelText: '取消',
-        onOk: options.onOk,
+        description: options.content,
+        confirmText: options.okText ?? '确定',
       });
+      if (!accepted) return;
+      try {
+        await options.onOk();
+      } catch {
+        // 业务回调已给出具体错误；确认框已关闭，保留列表与记录状态供重试。
+      }
     },
   };
 
@@ -1023,7 +1030,7 @@ export default function EntityPage({
   const scrollX = useMemo(
     () =>
       columns.reduce((sum, column) => sum + (typeof column.width === 'number' ? column.width : 160), 0) +
-      // 单选列由 antd 自己插入，算进横向滚动宽度，避免操作列被挤出可视区
+      // 单选列由表格组件插入，算进横向滚动宽度，避免操作列被挤出可视区
       (selectable ? 48 : 0),
     [columns, selectable],
   );
@@ -1219,7 +1226,7 @@ export default function EntityPage({
       case 'json':
         return <JsonEditor rows={field.rows ?? 8} placeholder={`请输入${field.label}`} />;
       case 'channelOptions':
-        return <ChannelOptionsEditor />;
+        return <ChannelOptionsEditor channelType={channelTypeValue === undefined ? undefined : String(channelTypeValue)} />;
       case 'select':
         return <Select allowClear options={field.options} placeholder={`请选择${field.label}`} />;
       case 'ms':
@@ -1375,7 +1382,7 @@ export default function EntityPage({
   const emptyText = error ? (
     <span>加载失败，请重试</span>
   ) : (
-    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`暂无${config.name}`}>
+    <Empty description={`暂无${config.name}`}>
       {config.readOnly ? null : (
         <Button type="primary" onClick={openAdd}>
           新增{config.name}
@@ -1399,7 +1406,7 @@ export default function EntityPage({
             <Input
               allowClear
               className="msg-filter-keyword"
-              prefix={<SearchOutlined />}
+              prefix={<Search size={14} /> as unknown as string}
               placeholder="关键字（模糊搜索）"
               value={keyword}
               onChange={(event) => {
@@ -1421,11 +1428,11 @@ export default function EntityPage({
             ))}
           </div>
           <div className="msg-toolbar-foot">
-            <Button icon={<UndoOutlined />} onClick={resetFilters}>
+            <Button icon={<RotateCcw size={14} />} onClick={resetFilters}>
               重置
             </Button>
             {config.readOnly ? null : (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
+              <Button type="primary" icon={<Plus size={14} />} onClick={openAdd}>
                 新增{config.name}
               </Button>
             )}
@@ -1531,7 +1538,6 @@ export default function EntityPage({
       >
         <Form
           form={form}
-          layout="vertical"
           className="msg-form"
           onValuesChange={(changed) => {
             // 目标类别变了，旧的目标标识不再适用，清空让用户重新选
@@ -1550,7 +1556,7 @@ export default function EntityPage({
           <AntRow gutter={[16, 0]}>
             {normalFields.map((field) => (
               <Col xs={24} sm={isWideField(field) ? 24 : 12} key={field.key}>
-                <Form.Item
+                <FormField
                   name={field.key}
                   label={field.label}
                   rules={rulesFor(field)}
@@ -1567,13 +1573,12 @@ export default function EntityPage({
                   extra={field.tip}
                 >
                   {renderFormControl(field)}
-                </Form.Item>
+                </FormField>
               </Col>
             ))}
           </AntRow>
           {templateFields.length > 0 && (
             <Card
-              size="small"
               title="模板"
               style={{ marginTop: 8 }}
               extra={
@@ -1609,6 +1614,23 @@ export default function EntityPage({
             </Typography.Text>
           )}
         </Form>
+      </Modal>
+
+      <Modal
+        open={deleteTarget !== null}
+        title={`删除这条${config.name}？`}
+        onCancel={() => setDeleteTarget(null)}
+        onOk={confirmDelete}
+        okText="确认删除"
+        cancelText="取消"
+        confirmLoading={deleting}
+        width={520}
+        maskClosable={!deleting}
+      >
+        <div className="space-y-3">
+          <Hint tone="danger">删除后不可恢复；如果还有其他记录在引用它，删除会被阻止，请先处理这些记录。</Hint>
+          <AuditPasswordField value={auditPassword} onChange={setAuditPassword} error={auditError || undefined} disabled={deleting} />
+        </div>
       </Modal>
 
       <Drawer

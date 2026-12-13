@@ -1,6 +1,9 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { federation } from '@module-federation/vite';
+import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath, URL } from 'node:url';
+import { scopeUtilities } from './vite-plugin-scope-utilities.mjs';
 
 /**
  * # 规范化 base
@@ -49,13 +52,19 @@ export default defineConfig(({ mode }) => {
           'react-dom': sharedReact,
           'react-dom/client': sharedReact,
         },
-        // antd 的样式（含 ConfigProvider 主题变量）必须随暴露模块一起出，
-        // 否则宿主只拿到组件、没有令牌。
+        // Tailwind 令牌与业务样式随 remote 一起交付。
         bundleAllCSS: true,
         manifest: true,
       }),
       react(),
+      tailwindcss(),
+      scopeUtilities('.msg-federated'),
     ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
     server: {
       port: 5175,
       // dev 下联邦 runtime 要用绝对地址取 remoteEntry.js，否则 uiam 会从自己的端口找。
@@ -74,8 +83,14 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: 'dist',
+      target: 'es2022',
       sourcemap: false,
       chunkSizeWarningLimit: 1250,
+    },
+    test: {
+      environment: 'node',
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+      server: { fs: { allow: ['..', '../..'] } },
     },
   };
 });

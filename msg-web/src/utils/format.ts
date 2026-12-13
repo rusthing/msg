@@ -5,7 +5,31 @@
  * 长 ID 在表格里截断、完整值放 `title` / 详情。
  */
 
-import dayjs from 'dayjs';
+const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+
+/** 毫秒时间戳按本地时区格式化，不引入日期库。 */
+function formatDate(value: number, exact = false): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return exact ? `${base}.${pad(date.getMilliseconds(), 3)}` : base;
+}
+
+/** datetime-local 值（本地时间）→ u64 毫秒字符串；禁止用 Number 处理 ID。 */
+export function datetimeLocalToMs(value: string): string | undefined {
+  if (!value) return undefined;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? String(time) : undefined;
+}
+
+/** u64 毫秒 → datetime-local 控件值；仅用于展示，不改变原 ID 字符串。 */
+export function msToDatetimeLocal(ms?: string | null): string {
+  if (!ms) return '';
+  const value = Number(ms);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  const date = new Date(value);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
 
 /** 空值统一占位符 */
 export const EMPTY = '--';
@@ -14,7 +38,7 @@ export const EMPTY = '--';
  * # 毫秒时间戳转本地时间
  *
  * 服务端的 `create_ms` / `update_ms` 是 `u64`，线上是**字符串**（`"1760000000000"`）。
- * 必须先用 `Number()` 转成数字再交给 dayjs：`dayjs("1760000000000")` 会把它当日期字符串解析，
+ * 必须先用 `Number()` 转成数字再交给 Date：`直接解析数字字符串` 会把它当日期字符串解析，
  * 得到 1759 年这种荒唐结果。毫秒时间戳约 `1.7e12`，远小于 `2^53`，转数字不会丢精度。
  */
 export function formatMs(ms?: string | number | null): string {
@@ -25,8 +49,7 @@ export function formatMs(ms?: string | number | null): string {
   if (!Number.isFinite(value) || value <= 0) {
     return EMPTY;
   }
-  const date = dayjs(value);
-  return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss') : EMPTY;
+  return formatDate(value);
 }
 
 /**
@@ -42,8 +65,7 @@ export function formatMsExact(ms?: string | number | null): string {
   if (!Number.isFinite(value) || value <= 0) {
     return EMPTY;
   }
-  const date = dayjs(value);
-  return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss.SSS') : EMPTY;
+  return formatDate(value, true);
 }
 
 /**
@@ -101,7 +123,7 @@ export function prettyJson(text?: string | null): string {
 /**
  * # 从异常中提取可展示的文案
  *
- * 表单校验失败抛出的是 antd 的 `errorFields` 对象，不应该直接甩给用户看。
+ * 表单校验失败抛出的是 表单校验失败对象，不应该直接甩给用户看。
  * `ApiError` 带业务编码与 detail 时一起展示，避免用户只看到一句「请求失败」。
  */
 export function errorMessage(error: unknown): string {

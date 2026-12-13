@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PageRx } from '../api/types';
-import { ApiError, type QueryParams } from '../api/client';
+import { ApiError } from '@/lib/http';
+import type { QueryParams } from '../api/client';
 
 /** # 分页状态 */
 export interface PagedQueryState<T> {
@@ -98,7 +99,7 @@ export function usePagedQuery<T>(
   }, [filters, pageNum, pageSize, nonce]);
 
   /**
-   * 删除最后一页数据后页码可能超出总页数，antd 不会自己回退；
+   * 删除最后一页数据后页码可能超出总页数，表格不会自己回退；
    * 按总条数把页码夹回合法范围，顺便把「总数变 0」的情况拉回第 1 页。
    */
   useEffect(() => {

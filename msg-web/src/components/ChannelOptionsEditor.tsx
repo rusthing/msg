@@ -1,29 +1,6 @@
-/**
- * # 渠道配置编辑器
- *
- * `msg_channel.options` 以前是一个裸 JSON 文本框，每种渠道的字段只能靠文档记。
- * 这里按同表单的「渠道类型」字段取 schema，渲染成图形化表单；类型没登记时回退
- * 原始 JSON，不阻塞运营配置。
- *
- * 组件是受控的（`value` / `onChange`，值是 JSON 字符串），可直接放进 `Form.Item`。
- * 只写用户改过的键：留空 = 用后端默认值，不会把一堆默认值固化进配置。
- */
-
-import {
-  Alert,
-  Button,
-  Col,
-  Collapse,
-  Form,
-  Input,
-  InputNumber,
-  Row as AntRow,
-  Select,
-  Space,
-  Switch,
-  Typography,
-} from 'antd';
+/** 渠道配置图形化编辑器；未登记类型与损坏 JSON 保留原始 JSON 兜底。 */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Hint, Input, Select, Switch, Textarea } from '@/components/ui/primitives';
 import JsonEditor from './JsonEditor';
 import { channelOptionSchema } from '../lib/channel-options';
 import type { ChannelOptionField } from '../lib/channel-options';
@@ -31,18 +8,11 @@ import type { ChannelOptionField } from '../lib/channel-options';
 interface ChannelOptionsEditorProps {
   value?: string;
   onChange?: (value: string) => void;
+  channelType?: string;
 }
 
-interface ParsedOptions {
-  obj: Record<string, unknown>;
-  error?: string;
-}
-
-/** 空串表示「不配置」；其余必须是 JSON 对象 */
-function parseOptions(text: string): ParsedOptions {
-  if (!text.trim()) {
-    return { obj: {} };
-  }
+function parseOptions(text: string): { obj: Record<string, unknown>; error?: string } {
+  if (!text.trim()) return { obj: {} };
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -54,18 +24,6 @@ function parseOptions(text: string): ParsedOptions {
   }
 }
 
-/** 短字段一行两个，多行字段占整行 */
-function isWideOption(field: ChannelOptionField): boolean {
-  return field.kind === 'textarea' || field.kind === 'json';
-}
-
-/**
- * # JSON 对象子字段
- *
- * 如短信的 `headers`：保存的是对象，但编辑过程必须允许「暂时不是合法 JSON」。
- * 所以本地留一份文本，只有解析成功才向上提交；外部值变化（切类型、重置表单）
- * 时同步回来。
- */
 function JsonObjectField({
   field,
   value,
@@ -81,9 +39,7 @@ function JsonObjectField({
   const emitted = useRef(serialized);
 
   useEffect(() => {
-    if (serialized === emitted.current) {
-      return;
-    }
+    if (serialized === emitted.current) return;
     setText(serialized);
     setError('');
     emitted.current = serialized;
@@ -112,8 +68,8 @@ function JsonObjectField({
   };
 
   return (
-    <Space direction="vertical" size={2} style={{ width: '100%' }}>
-      <Input.TextArea
+    <div className="flex w-full flex-col gap-1">
+      <Textarea
         className="msg-json-editor"
         rows={field.rows ?? 3}
         spellCheck={false}
@@ -121,46 +77,26 @@ function JsonObjectField({
         value={text}
         onChange={(event) => handleChange(event.target.value)}
       />
-      {error ? (
-        <Typography.Text type="danger" style={{ fontSize: 12 }}>
-          {error}
-        </Typography.Text>
-      ) : (
-        field.tip && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {field.tip}
-          </Typography.Text>
-        )
-      )}
-    </Space>
+      {error ? <span className="text-[11.5px] text-danger">{error}</span> : field.tip ? (
+        <span className="text-[11.5px] text-muted">{field.tip}</span>
+      ) : null}
+    </div>
   );
 }
 
-export default function ChannelOptionsEditor({
-  value = '',
-  onChange,
-}: ChannelOptionsEditorProps) {
-  const form = Form.useFormInstance();
-  const channelType = Form.useWatch('channelType', form) as string | undefined;
+export default function ChannelOptionsEditor({ value = '', onChange, channelType }: ChannelOptionsEditorProps) {
   const schema = channelOptionSchema(channelType);
   const { obj, error } = useMemo(() => parseOptions(value), [value]);
-  /** 不属于当前类型的键：多半是切换类型后留下的，后端解析时同样会被忽略 */
   const extraKeys = useMemo(() => {
-    if (!schema) {
-      return [];
-    }
+    if (!schema) return [];
     const known = new Set(schema.fields.map((field) => field.key));
     return Object.keys(obj).filter((key) => !known.has(key));
   }, [obj, schema]);
 
-  /** 写一个键；`undefined` 表示删除该键（回到后端默认值） */
   const write = (key: string, next: unknown) => {
     const draft: Record<string, unknown> = { ...obj };
-    if (next === undefined) {
-      delete draft[key];
-    } else {
-      draft[key] = next;
-    }
+    if (next === undefined) delete draft[key];
+    else draft[key] = next;
     onChange?.(Object.keys(draft).length === 0 ? '' : JSON.stringify(draft, null, 2));
   };
 
@@ -169,38 +105,43 @@ export default function ChannelOptionsEditor({
     switch (field.kind) {
       case 'number':
         return (
-          <InputNumber
-            style={{ width: '100%' }}
+          <Input
+            type="number"
+            className="w-full"
             min={field.min}
             max={field.max}
             placeholder={field.placeholder}
-            value={typeof current === 'number' ? current : undefined}
-            onChange={(next) => write(field.key, next === null ? undefined : next)}
+            value={typeof current === 'number' ? current : ''}
+            onChange={(event) => write(field.key, event.target.value === '' ? undefined : Number(event.target.value))}
           />
         );
       case 'bool':
         return (
-          <Space size={8}>
-            <Switch checked={Boolean(current)} onChange={(checked) => write(field.key, checked)} />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {current === undefined ? `默认：${field.placeholder ?? '否'}` : ''}
-            </Typography.Text>
-          </Space>
+          <div className="flex items-center gap-2">
+            <Switch
+              checked={Boolean(current)}
+              onChange={(checked) => write(field.key, checked)}
+              label={field.label}
+              size="sm"
+            />
+            <span className="text-[11.5px] text-muted">{current === undefined ? `默认：${field.placeholder ?? '否'}` : ''}</span>
+          </div>
         );
       case 'select':
         return (
           <Select
-            allowClear
-            style={{ width: '100%' }}
-            options={field.options}
-            placeholder={field.placeholder}
-            value={typeof current === 'string' ? current : undefined}
-            onChange={(next) => write(field.key, next)}
-          />
+            value={typeof current === 'string' ? current : ''}
+            onChange={(event) => write(field.key, event.target.value || undefined)}
+            aria-label={field.label}
+          >
+            <option value="">{field.placeholder ?? '默认'}</option>
+            {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
         );
       case 'secret':
         return (
-          <Input.Password
+          <Input
+            type="password"
             autoComplete="off"
             placeholder={field.placeholder}
             value={typeof current === 'string' ? current : ''}
@@ -209,7 +150,7 @@ export default function ChannelOptionsEditor({
         );
       case 'textarea':
         return (
-          <Input.TextArea
+          <Textarea
             className="msg-json-editor"
             rows={field.rows ?? 3}
             spellCheck={false}
@@ -219,13 +160,7 @@ export default function ChannelOptionsEditor({
           />
         );
       case 'json':
-        return (
-          <JsonObjectField
-            field={field}
-            value={current}
-            onChange={(next) => write(field.key, next)}
-          />
-        );
+        return <JsonObjectField field={field} value={current} onChange={(next) => write(field.key, next)} />;
       default:
         return (
           <Input
@@ -239,89 +174,53 @@ export default function ChannelOptionsEditor({
   };
 
   return (
-    <Space direction="vertical" size={8} style={{ width: '100%' }}>
-      {!channelType && (
-        <Alert type="info" showIcon title="先选择渠道类型，再配置这个渠道的参数" />
-      )}
+    <div className="flex w-full flex-col gap-2">
+      {!channelType && <Hint>先选择渠道类型，再配置这个渠道的参数。</Hint>}
       {channelType && !schema && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`类型「${channelType}」没有内置表单`}
-          description="用下面的原始 JSON 配置；系统还不支持这种发送方式时，投递会提示「渠道未实现」。"
-        />
+        <Hint tone="warn">
+          类型「{channelType}」没有内置表单。请用原始 JSON 配置；系统不支持该发送方式时，投递会提示「渠道未实现」。
+        </Hint>
       )}
-      {schema && (
-        <Alert type="info" showIcon title={schema.label} description={schema.desc} />
-      )}
+      {schema && <Hint>{schema.label}：{schema.desc}</Hint>}
       {schema && extraKeys.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`有 ${extraKeys.length} 个键不属于「${channelType}」`}
-          description={`${extraKeys.join('、')}：后端解析时会忽略，但留着会让人误以为生效，建议清掉。`}
-          action={
-            <Button
-              size="small"
-              onClick={() =>
-                onChange?.(
-                  JSON.stringify(
-                    Object.fromEntries(
-                      Object.entries(obj).filter(([key]) => !extraKeys.includes(key)),
-                    ),
-                    null,
-                    2,
-                  ),
-                )
-              }
-            >
-              清掉
-            </Button>
-          }
-        />
+        <Hint tone="warn">
+          <span>有 {extraKeys.length} 个键不属于「{channelType}」：{extraKeys.join('、')}。建议清理，避免误以为生效。</span>
+          <Button
+            size="xs"
+            className="ml-2"
+            onClick={() => onChange?.(JSON.stringify(Object.fromEntries(Object.entries(obj).filter(([key]) => !extraKeys.includes(key))), null, 2))}
+          >
+            清掉
+          </Button>
+        </Hint>
       )}
-      {error && (
-        <Alert type="error" showIcon title={error} description="图形化表单暂不可用，避免覆盖已损坏的配置。" />
-      )}
+      {error && <Hint tone="danger">{error}；图形化表单暂不可用，避免覆盖已损坏的配置。</Hint>}
 
       {schema && !error && (
-        <AntRow gutter={[12, 8]}>
+        <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-2">
           {schema.fields.map((field) => (
-            <Col span={isWideOption(field) ? 24 : 12} key={field.key}>
-              <Space direction="vertical" size={2} style={{ width: '100%' }}>
-                <Typography.Text>{field.label}</Typography.Text>
-                {renderControl(field)}
-                {!isWideOption(field) &&
-                  field.tip &&
-                  (field.kind === 'json' ? null : (
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {field.tip}
-                    </Typography.Text>
-                  ))}
-              </Space>
-            </Col>
+            <div key={field.key} className={field.kind === 'textarea' || field.kind === 'json' ? 'md:col-span-2' : undefined}>
+              <label className="mb-1 block text-[12px] font-medium text-ink-soft">{field.label}</label>
+              {renderControl(field)}
+              {field.tip && field.kind !== 'json' && field.kind !== 'textarea' ? (
+                <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{field.tip}</p>
+              ) : null}
+            </div>
           ))}
-        </AntRow>
+        </div>
       )}
 
-      <Collapse
-        ghost
-        size="small"
-        items={[
-          {
-            key: 'raw',
-            label: '原始 JSON（高级）',
-            children: (
-              <JsonEditor
-                rows={8}
-                placeholder='留空表示全部用默认值，如 {"token":"xxx"}'
-                value={value}
-                onChange={(next) => onChange?.(next)}
-              />
-            ),
-          },
-        ]}
-      />
-    </Space>
+      <details className="rounded-lg border border-line px-3 py-2">
+        <summary className="text-[12px] font-medium text-ink-soft">原始 JSON（高级）</summary>
+        <div className="pt-2">
+          <JsonEditor
+            rows={8}
+            placeholder='留空表示全部用默认值，如 {"token":"xxx"}'
+            value={value}
+            onChange={(next) => onChange?.(next)}
+          />
+        </div>
+      </details>
+    </div>
   );
 }

@@ -1,40 +1,40 @@
-/**
- * # 事件来源页签
- *
- * 消息侧的多数列表都要先选来源再看内容：来源是一张字典表（不是固定枚举），
- * 所以页签由调用方传入的行动态生成。空字符串代表「全部」，与查询参数里
- * 「不传来源条件」对应；不要改用字典 ID 0，服务端不会把它当空条件。
- */
+import type { Row } from "../api/types";
+import { cn } from "@/lib/utils";
 
-import { Tabs } from 'antd';
-import type { Row } from '../api/types';
+export const ALL_SOURCES = "";
 
-export const ALL_SOURCES = '';
-
-/** # 来源页签属性 */
 export interface SourceTabsProps {
-  /** 事件来源行，至少要有 `id` / `name` / `code` */
   sources: Row[];
-  /** 当前选中的来源 ID；空串表示全部 */
   value: string;
-  /** 切换来源：立即按新来源重查，由调用方负责同步筛选条件 */
   onChange: (sourceId: string) => void;
 }
 
-/** # 按事件来源切分列表视角 */
 export default function SourceTabs({ sources, value, onChange }: SourceTabsProps) {
+  const items = [
+    { id: ALL_SOURCES, label: "全部来源" },
+    ...sources.map((source) => ({
+      id: String(source.id),
+      label: String(source.name || source.code || source.id),
+    })),
+  ];
   return (
-    <Tabs
-      size="small"
-      activeKey={value}
-      onChange={onChange}
-      items={[
-        { key: ALL_SOURCES, label: '全部来源' },
-        ...sources.map((source) => ({
-          key: String(source.id),
-          label: String(source.name || source.code || source.id),
-        })),
-      ]}
-    />
+    <div role="tablist" aria-label="事件来源" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line">
+      {items.map((item) => (
+        <button
+          key={item.id || "all"}
+          type="button"
+          role="tab"
+          aria-selected={value === item.id}
+          onClick={() => onChange(item.id)}
+          className={cn(
+            "relative whitespace-nowrap px-3 py-2 text-[12.5px] transition-colors",
+            value === item.id ? "font-medium text-accent-strong" : "text-muted hover:text-ink",
+          )}
+        >
+          {item.label}
+          {value === item.id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent" />}
+        </button>
+      ))}
+    </div>
   );
 }

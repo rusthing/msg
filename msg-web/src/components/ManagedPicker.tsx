@@ -7,13 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  CheckOutlined,
-  CloseOutlined,
-  DownOutlined,
-  RightOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
+import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import type { DirectoryBundle, DirectoryEntry, DirectoryKind } from '../api/directory';
 
 interface ManagedPickerProps {
@@ -51,7 +45,7 @@ let portalRoot: HTMLDivElement | null = null;
 function portalHost(): HTMLElement {
   if (!portalRoot) {
     portalRoot = document.createElement('div');
-    portalRoot.className = 'msg-overlay-portal';
+    portalRoot.className = 'msg-federated msg-overlay-portal';
   }
   const theme = document.querySelector<HTMLElement>('.msg-federated')?.getAttribute('data-theme');
   if (theme) portalRoot.setAttribute('data-theme', theme);
@@ -313,10 +307,10 @@ export function ManagedPicker({
               onChange?.('');
             }}
           >
-            <CloseOutlined />
+            <X size={12} />
           </span>
         ) : null}
-        <DownOutlined className={`msgp-arrow${open ? ' is-open' : ''}`} />
+        <ChevronDown size={12} className={`msgp-arrow${open ? ' is-open' : ''}`} />
       </button>
 
       {open && rect
@@ -367,7 +361,7 @@ export function ManagedPicker({
                 {realmTree.length > 0 || bundle.tree.length > 0 ? (
                   <aside className="msgp-tree">
                     <div className="msgp-tree-search">
-                      <SearchOutlined />
+                      <Search size={12} />
                       <input
                         value={treeQuery}
                         onChange={(event) => setTreeQuery(event.target.value)}
@@ -403,7 +397,7 @@ export function ManagedPicker({
                                 aria-expanded={expanded}
                                 onClick={() => toggleNode(code!)}
                               >
-                                {expanded ? <DownOutlined /> : <RightOutlined />}
+                                {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                               </button>
                             ) : (
                               <span className="msgp-tree-toggle-space" />
@@ -425,7 +419,7 @@ export function ManagedPicker({
 
                 <div className="msgp-main">
                   <div className="msgp-search">
-                    <SearchOutlined />
+                    <Search size={13} />
                     <input
                       ref={searchRef}
                       value={query}
@@ -457,7 +451,7 @@ export function ManagedPicker({
                               <td>{nameCell(entry)}</td>
                               <td className="msgp-col-id">{idCell(entry)}</td>
                               <td className="msgp-col-check">
-                                {active ? <CheckOutlined className="msgp-check" /> : null}
+                                {active ? <Check size={12} className="msgp-check" /> : null}
                               </td>
                             </tr>
                           );

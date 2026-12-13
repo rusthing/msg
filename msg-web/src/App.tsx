@@ -1,58 +1,190 @@
-/**
- * # 路由表
- *
- * 15 张表的路由由 `ENTITIES` 直接展开，不逐个写 `<Route>`：加一个实体只改元数据，
- * 路由、导航、页面一起生效，也不会出现「页面写了但忘了挂路由」。
- */
+import { createElement, useMemo } from "react";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Puzzle } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { RequireAuth, RequirePerm } from "@/auth/RequireAuth";
+import { AppShell } from "@/components/layout/AppShell";
+import { Badge, Button, EmptyState, PageHeader, Panel, Spinner } from "@/components/ui/primitives";
+import { LoginPage } from "@/pages/LoginPage";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
+import { appConfig } from "@/app.config";
+import { LEGACY_COMPONENT_ALIASES, PAGE_PERMS, resolveComponent } from "@/pages/registry";
+import { ENTITIES } from "@/entities";
+import { isCrossShell } from "@/lib/shell";
+import type { AdmMenuVo } from "@/lib/types";
 
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { AuthGate } from './auth/AuthGate';
-import { EmbedNavigation } from './lib/embed-bridge';
-import { ENTITIES } from './entities';
-import AppLayout from './layouts/AppLayout';
-import Dashboard from './pages/Dashboard';
-import EntityPage from './pages/EntityPage';
-import EventLevelPage from './pages/EventLevelPage';
-import LoginPage from './pages/login';
-import MessageTargetPage from './pages/MessageTargetPage';
+function UnregisteredPage({ menu }: { menu: AdmMenuVo }) {
+  return (
+    <div>
+      <PageHeader
+        title={menu.name}
+        subtitle="这个页面暂时还打不开。"
+        actions={<Badge tone="warn">未登记页面</Badge>}
+      />
+      <Panel title="页面暂不可用" description="请让管理员核对菜单 component，或升级前端。">
+        <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-warn-soft text-warn">
+            <Puzzle size={22} />
+          </div>
+          <p className="max-w-md text-[12.5px] leading-relaxed text-muted">
+            该入口不会出现在侧栏，其余菜单与功能不受影响。
+          </p>
+          <Link
+            to="/"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-sunken"
+          >
+            回到消息中心
+          </Link>
+        </div>
+      </Panel>
+    </div>
+  );
+}
 
-/**
- * 页面路由表：独立访问（BrowserRouter/HashRouter）与联邦入口（MemoryRouter）共用这一份，
- * 避免出现「独立站能开、桌面里少一页」的两套路由定义。
- */
+function NoMenuPage() {
+  return (
+    <EmptyState
+      title="没有可见菜单"
+      description="当前账号还没有 msg 的菜单，请让管理员在 adm 的「角色 → 授权」里分配。"
+    />
+  );
+}
+
+function AuthzPendingPage() {
+  return (
+    <div className="flex flex-col items-center gap-3 py-16 text-center">
+      <Spinner />
+      <p className="text-[12.5px] text-muted">正在加载账号菜单与权限…</p>
+    </div>
+  );
+}
+
+function AuthzErrorPage({ message, onRetry }: { message?: string | null; onRetry: () => void }) {
+  return (
+    <EmptyState
+      title="账号权限加载失败"
+      description={message ? `无法读取账号权限信息：${message}。` : "页面与菜单暂时不可用。"}
+      action={<Button variant="secondary" onClick={onRetry}>重新加载</Button>}
+    />
+  );
+}
+
+function LoginRoute() {
+  const { session } = useAuth();
+  return session ? <Navigate to="/" replace /> : <LoginPage />;
+}
+
+function renderMenu(menu: AdmMenuVo) {
+  const component = resolveComponent(menu.component);
+  if (!component) return <UnregisteredPage menu={menu} />;
+  const page = createElement(component);
+  const componentKey = menu.component
+    ? (LEGACY_COMPONENT_ALIASES[menu.component] ?? menu.component)
+    : undefined;
+  const perm = componentKey ? PAGE_PERMS[componentKey] : undefined;
+  return perm ? <RequirePerm perm={perm}>{page}</RequirePerm> : page;
+}
+
 export function AppRoutes() {
+  const { authz, authzError, authzLoading, refreshAuthz } = useAuth();
+
+  const menuRoutes = useMemo(() => {
+    const seen = new Set<string>();
+    const routes: Array<{ path: string; menu: AdmMenuVo }> = [];
+    const sorted = [...(authz?.menus ?? [])].sort(
+      (a, b) => a.treeCode.localeCompare(b.treeCode) || a.id.localeCompare(b.id),
+    );
+    for (const menu of sorted) {
+      if (!menu.component || menu.linkType !== 1 || menu.enabled === false) continue;
+      if (isCrossShell(menu)) continue;
+      const path = menu.path.startsWith("/") ? menu.path.slice(1) : menu.path;
+      if (!path || seen.has(path)) continue;
+      seen.add(path);
+      routes.push({ path, menu });
+    }
+    return routes;
+  }, [authz?.menus]);
+
+  /** 所有实体路径都保留直达入口；后端已下发同 path 时以菜单标题/权限为准。 */
+  const staticRoutes = useMemo(() => {
+    const seen = new Set(menuRoutes.map((item) => item.path));
+    return ENTITIES.map((entity) => ({ path: entity.key, component: entity.key })).filter(
+      (item) => !seen.has(item.path),
+    );
+  }, [menuRoutes]);
+
+  const rootMenu = useMemo(
+    () =>
+      (authz?.menus ?? []).find(
+        (menu) =>
+          menu.path === "/" &&
+          menu.linkType === 1 &&
+          menu.enabled !== false &&
+          !isCrossShell(menu),
+      ) ?? null,
+    [authz?.menus],
+  );
+
+  const defaultPath =
+    menuRoutes
+      .filter(({ menu }) => Boolean(resolveComponent(menu.component)))
+      .map(({ menu }) => menu.path)
+      .find((path) => path && path !== "/") ?? null;
+  const pendingFallback = authzLoading && !authz;
+  const errorFallback = Boolean(authzError) && !authz;
+  const fallback = pendingFallback ? (
+    <AuthzPendingPage />
+  ) : errorFallback ? (
+    <AuthzErrorPage message={authzError} onRetry={refreshAuthz} />
+  ) : (
+    <NotFoundPage />
+  );
+
+  const indexElement = pendingFallback ? (
+    <AuthzPendingPage />
+  ) : errorFallback ? (
+    <AuthzErrorPage message={authzError} onRetry={refreshAuthz} />
+  ) : rootMenu && appConfig.renderRootMenu ? (
+    renderMenu(rootMenu)
+  ) : defaultPath ? (
+    <Navigate to={appConfig.homePath ?? defaultPath} replace />
+  ) : (
+    <NoMenuPage />
+  );
+
   return (
     <Routes>
-      <Route path="login" element={<LoginPage />} />
-      <Route element={<AuthGate><AppLayout /></AuthGate>}>
-        <Route index element={<Dashboard />} />
-        {/* 消息目标的表单里带渠道绑定、列表里聚合渠道，单独实现；其余表走通用页 */}
-        <Route path="message-target" element={<MessageTargetPage />} />
-        <Route path="event-level" element={<EventLevelPage />} />
-        {ENTITIES.filter((entity) => entity.key !== 'message-target' && entity.key !== 'event-level').map((entity) => (
-          /*
-           * `key` 必须挂在 EntityPage 上（不是只挂在 Route 上）：
-           * 切换实体时如果沿用同一个组件实例，React 只会更新 props、保留内部 state，
-           * `usePagedQuery` 的 effect 依赖里又没有 `config.path`，于是列表停在上一页的数据，
-           * 要手动点「刷新」才变。加 key 强制重建，切菜单即按新实体重新拉数据。
-           */
-          <Route
-            key={entity.key}
-            path={entity.key}
-            element={<EntityPage key={entity.key} config={entity} />}
-          />
+      <Route path="/login" element={<LoginRoute />} />
+      <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route index element={indexElement} />
+        <Route path="profile" element={<ProfilePage />} />
+        {menuRoutes.map(({ path, menu }) => (
+          <Route key={menu.id} path={path} element={renderMenu(menu)} />
         ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {staticRoutes.map(({ path, component }) => {
+          const Page = resolveComponent(component)!;
+          return (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <RequirePerm perm={PAGE_PERMS[component]}>
+                  <Page />
+                </RequirePerm>
+              }
+            />
+          );
+        })}
+        {/* 旧消息分类地址与 event-category component 别名继续可用。 */}
+        <Route path="event-category" element={<Navigate to="/message-category" replace />} />
+        <Route path="*" element={fallback} />
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
 
 export default function App() {
-  return (
-    <>
-      <EmbedNavigation />
-      <AppRoutes />
-    </>
-  );
+  return <AppRoutes />;
 }

@@ -1,0 +1,23 @@
+{
+  "app": "msg",
+  "components": [
+    "channel",
+    "dead-letter",
+    "delivery",
+    "delivery-channel",
+    "delivery-channel-log",
+    "delivery-queue",
+    "delivery-target",
+    "event-level",
+    "event-level-group",
+    "event-source",
+    "message",
+    "message-category",
+    "message-queue",
+    "message-target",
+    "message-target-channel",
+    "overview",
+    "target-category",
+    "target-category-channel"
+  ]
+}

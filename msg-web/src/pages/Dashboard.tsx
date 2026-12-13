@@ -21,10 +21,11 @@
  * 明细列表里带「模拟」标记。
  */
 
-import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { ReloadOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
+import { StatCard as KitStatCard } from '@/components/ui/primitives';
+import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from '../components/ui/compat';
+import type { ColumnsType } from '../components/table-types';
 import { crudOf } from '../api/crud';
 import type { QueryParams } from '../api/client';
 import type { MsgDeadLetterVo, MsgDeliveryVo } from '../api/types';
@@ -78,7 +79,6 @@ function StatCard({
   hint,
   danger,
   link,
-  loading,
 }: {
   title: string;
   /** 加载失败时传 `--`，不要把「没取到」显示成 0 */
@@ -89,18 +89,12 @@ function StatCard({
   loading: boolean;
 }) {
   return (
-    <Card variant="borderless" className="msg-stat-card" loading={loading}>
-      <div className="msg-stat-label">{title}</div>
-      <div
-        className="msg-stat-value"
-        style={danger && typeof value === 'number' && value > 0 ? { color: 'var(--msg-danger)' } : undefined}
-      >
-        {typeof value === 'number' ? value.toLocaleString('zh-CN') : value}
-      </div>
-      <div className="msg-stat-hint" style={{ marginTop: 6 }}>
-        <Link to={link}>{hint}</Link>
-      </div>
-    </Card>
+    <KitStatCard
+      label={title}
+      value={typeof value === "number" ? value.toLocaleString("zh-CN") : value}
+      footer={<Link to={link}>{hint}</Link>}
+      accent={danger && typeof value === "number" && value > 0 ? "danger" : "default"}
+    />
   );
 }
 
@@ -179,7 +173,7 @@ export default function Dashboard() {
           <span className="msg-cell-ellipsis" title={value}>
             {orDash(value)}
           </span>
-          {record.simulated && <Tag color="orange">模拟</Tag>}
+          {record.simulated && <Tag color="warning">模拟</Tag>}
         </span>
       ),
     },
@@ -210,7 +204,7 @@ export default function Dashboard() {
           <span className="msg-cell-ellipsis" title={value}>
             {orDash(value)}
           </span>
-          {record.simulated && <Tag color="orange">模拟</Tag>}
+          {record.simulated && <Tag color="warning">模拟</Tag>}
         </span>
       ),
     },
@@ -237,7 +231,7 @@ export default function Dashboard() {
         </Typography.Text>
         <Button
           className="msg-page-bar-action"
-          icon={<ReloadOutlined />}
+          icon={<RotateCcw size={14} />}
           loading={loading}
           onClick={reload}
         >

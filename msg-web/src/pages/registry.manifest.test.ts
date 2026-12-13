@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { PAGE_COMPONENTS, PAGE_PERMS, PAGE_PERM_EXCEPTIONS } from "./registry";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { ENTITIES } from "@/entities";
+import { titleOfPath } from "@/federation/title";
+
+interface Manifest {
+  app: string;
+  components: string[];
+}
+
+describe("msg 页面注册表", () => {
+  it("ENTITIES 的每个 key 都有组件、权限和配置映射", () => {
+    for (const entity of ENTITIES) {
+      expect(PAGE_COMPONENTS[entity.key], entity.key).toBeTruthy();
+      expect(PAGE_PERMS[entity.key], entity.key).toMatch(/^GET:\/msg\//);
+    }
+    expect(Object.keys(PAGE_COMPONENTS)).toHaveLength(ENTITIES.length + 1);
+  });
+
+  it("隐藏分级体系和旧事件分类链接仍有标题/组件", () => {
+    expect(PAGE_COMPONENTS["event-level-group"]).toBeTruthy();
+    expect(titleOfPath("/event-level-group")).toBe("事件分级体系");
+    expect(titleOfPath("/event-category")).toBe("事件分类");
+  });
+  const manifest = JSON.parse(
+    readFileSync(fileURLToPath(new URL("../../../data/page-components.json", import.meta.url)), "utf8"),
+  ) as Manifest;
+
+  it("manifest 属于 msg 且与 PAGE_COMPONENTS 完全一致", () => {
+    expect(manifest.app).toBe("msg");
+    expect([...manifest.components].sort()).toEqual(Object.keys(PAGE_COMPONENTS).sort());
+    expect(new Set(manifest.components).size).toBe(manifest.components.length);
+  });
+
+  it("每个页面都有真实查询 URN 或结构化权限例外", () => {
+    for (const component of Object.keys(PAGE_COMPONENTS)) {
+      expect(
+        PAGE_PERMS[component] || PAGE_PERM_EXCEPTIONS[component],
+        `${component} 缺少页面权限说明`,
+      ).toBeTruthy();
+    }
+  });
+});

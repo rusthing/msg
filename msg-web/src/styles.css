@@ -1,0 +1,838 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Adm 管理后台 · 设计令牌
+   中性灰纸面 + 纯白面板 + 墨色文字，强调色是深蓝。
+   ID / 时间戳 / URN 一律等宽，便于纵向比对。
+   ========================================================================== */
+@theme {
+  --font-sans:
+    ui-sans-serif, -apple-system, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+  --color-canvas: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-sunken: #fafbfc;
+  --color-line: #e3e6eb;
+  --color-line-strong: #cbd1da;
+
+  --color-ink: #191c21;
+  --color-ink-soft: #4a505a;
+  --color-muted: #7c828d;
+
+  --color-accent: #1f4f9e;
+  --color-accent-strong: #143a7a;
+  --color-accent-soft: #eaf0fb;
+  /* 实心按钮上的字色：暗色下强调色是浅蓝，白色文字读不出来 */
+  --color-on-accent: #ffffff;
+
+  --color-success: #157a4a;
+  --color-success-soft: #e7f4ec;
+
+  --color-danger: #b3392e;
+  --color-danger-soft: #fbebe9;
+  --color-on-danger: #ffffff;
+
+  --color-warn: #a2670a;
+  --color-warn-soft: #fbf1e0;
+
+  --color-info: #2a5bd7;
+  --color-info-soft: #eaeffd;
+
+  --color-violet: #6344c6;
+  --color-violet-soft: #efeafc;
+
+  /* 层次增强令牌（亮色）：分组淡底 / 层级引导线 / 焦点环 / 行 hover */
+  --color-group-head: #f1f4f9;
+  --color-guide: #d6dbe3;
+  --color-focus: #1f4f9e;
+  --color-row-hover: #eef2f8;
+
+  --radius-panel: 14px;
+
+  --shadow-panel: 0 1px 2px rgb(25 28 33 / 4%), 0 8px 24px -16px rgb(25 28 33 / 18%);
+  --shadow-float: 0 2px 6px rgb(25 28 33 / 6%), 0 24px 48px -24px rgb(25 28 33 / 28%);
+}
+
+@layer base {
+  /* 独立入口才需要撑满 html/body：只有「#root 本身带联邦作用域类」才是独立站。
+     联邦窗口里 html/body 属于 uiam 宿主，这里不能再动它们——否则 adm 的
+     scrollbar-gutter / 底色会覆盖整个桌面。 */
+  html:has(#root.msg-federated),
+  body:has(#root.msg-federated),
+  #root.msg-federated {
+    height: 100%;
+  }
+
+  html:has(#root.msg-federated) {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scrollbar-gutter: stable;
+  }
+
+  /* 亮色令牌在应用根节点上再挂一份。
+     七个 Tailwind 应用同处一个文档，各自 @theme 都往 :root 写 `--color-*`，
+     级联后生效的永远是最后注入的那份——窗口里的 accent / canvas 会串成别人的
+     配色。挂在 .msg-federated 上，窗口内才只有 adm 自己的一套值；暗色覆盖见
+     federation.css（选择器更具体，优先级更高）。 */
+  .msg-federated {
+    --color-canvas: #f4f5f7;
+    --color-surface: #ffffff;
+    --color-sunken: #fafbfc;
+    --color-line: #e3e6eb;
+    --color-line-strong: #cbd1da;
+
+    --color-ink: #191c21;
+    --color-ink-soft: #4a505a;
+    --color-muted: #7c828d;
+
+    --color-accent: #1f4f9e;
+    --color-accent-strong: #143a7a;
+    --color-accent-soft: #eaf0fb;
+    /* 实心强调按钮上的字色：暗色的强调色是浅蓝，白字读不出来 */
+    --color-on-accent: #ffffff;
+
+    --color-success: #157a4a;
+    --color-success-soft: #e7f4ec;
+
+    --color-danger: #b3392e;
+    --color-danger-soft: #fbebe9;
+    --color-on-danger: #ffffff;
+
+    --color-warn: #a2670a;
+    --color-warn-soft: #fbf1e0;
+
+    --color-info: #2a5bd7;
+    --color-info-soft: #eaeffd;
+
+    --color-violet: #6344c6;
+    --color-violet-soft: #efeafc;
+
+    /* 层次增强令牌（亮色）：联邦窗口内必须自带一份，否则工具类取 :root 的串色值 */
+    --color-group-head: #f1f4f9;
+    --color-guide: #d6dbe3;
+    --color-focus: #1f4f9e;
+    --color-row-hover: #eef2f8;
+
+    --radius-panel: 14px;
+    --shadow-panel: 0 1px 2px rgb(25 28 33 / 4%), 0 8px 24px -16px rgb(25 28 33 / 18%);
+    --shadow-float: 0 2px 6px rgb(25 28 33 / 6%), 0 24px 48px -24px rgb(25 28 33 / 28%);
+
+    /* 高度链兜底：联邦根节点由宿主给定确定高度，独立站 #root 亦有同值；
+       写在 .msg-federated 上让两种环境共用同一条满高起点。 */
+    height: 100%;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 弹层 Portal 容器：需要 .msg-federated 命中工具类作用域，自身不生成盒子。 */
+  .msg-overlay-portal {
+    display: contents;
+  }
+
+  .msg-federated ::selection {
+    /* 用强调色的透明混色：亮色是淡底深字，暗色自动变成深底浅字 */
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: var(--color-ink);
+  }
+
+  .msg-federated :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-focus) 62%, transparent);
+    outline-offset: 2px;
+  }
+
+  .msg-federated .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  /* 可点击元素统一手型；禁用态统一禁用光标。
+     浏览器对 <button> 默认是 default 而非 pointer，靠各组件逐个加 class 容易遗漏。 */
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not(:disabled),
+  [role="radio"]:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="color"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* 滚动条同时覆盖两种形态：独立站的文档根，以及联邦窗口内的内容区 */
+  html:has(#root.msg-federated) ::-webkit-scrollbar,
+  .msg-federated ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  html:has(#root.msg-federated) ::-webkit-scrollbar-track,
+  .msg-federated ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  html:has(#root.msg-federated) ::-webkit-scrollbar-thumb,
+  .msg-federated ::-webkit-scrollbar-thumb {
+    background: var(--color-line-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  html:has(#root.msg-federated) ::-webkit-scrollbar-thumb:hover,
+  .msg-federated ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-muted);
+    background-clip: content-box;
+  }
+}
+
+@layer utilities {
+  .hairline {
+    box-shadow: inset 0 -1px 0 var(--color-line);
+  }
+
+  .grid-paper {
+    background-image:
+      radial-gradient(circle at 1px 1px, rgb(25 28 33 / 6%) 1px, transparent 0);
+    background-size: 16px 16px;
+  }
+
+  .animate-rise {
+    animation: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-slide-left {
+    animation: slide-left 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-fade {
+    animation: fade 0.2s ease-out both;
+  }
+
+  /*
+   * 表格首列固定：横向滚动时身份列（名称 / 编码）始终可见。
+   * 背景必须是不透明的，否则滚动内容会透出来；hover 时同步换成 hover 色。
+   */
+  .col-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: 1px 0 0 var(--color-line);
+  }
+
+  thead .col-sticky {
+    z-index: 2;
+    background: color-mix(in srgb, var(--color-sunken) 60%, var(--color-surface));
+  }
+
+  tr:hover > .col-sticky {
+    background: var(--color-row-hover);
+  }
+
+  /*
+   * 表格末列固定：操作列贴右边；`.col-sticky-right-offset` 给「倒数第二列」用，
+   * right 偏移由内联 style 给出，排在操作列左侧。阴影朝左，暗示它们浮在内容之上。
+   */
+  .col-sticky-right {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: -1px 0 0 var(--color-line);
+  }
+
+  .col-sticky-right-offset {
+    position: sticky;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: -1px 0 0 var(--color-line);
+  }
+
+  thead .col-sticky-right,
+  thead .col-sticky-right-offset {
+    z-index: 2;
+    background: color-mix(in srgb, var(--color-sunken) 60%, var(--color-surface));
+  }
+
+  tr:hover > .col-sticky-right,
+  tr:hover > .col-sticky-right-offset {
+    background: var(--color-row-hover);
+  }
+
+  /*
+   * 表格吸顶表头：列表页卡片内部纵向滚动时表头留在顶部（数据多时尤其需要）。
+   * 层级从低到高：表体单元格(1) → 普通表头(3) → 首列/末列表头(5)。
+   * 首末列是双向 sticky，层级必须压过普通表头，否则横向滚动时会被相邻列盖住；
+   * 因此这里的选择器带上前缀类，故意比 `thead .col-sticky` 多一个类选择器。
+   */
+  .table-head thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--color-sunken);
+  }
+
+  .table-head thead .col-sticky,
+  .table-head thead .col-sticky-right,
+  .table-head thead .col-sticky-right-offset {
+    z-index: 5;
+  }
+
+  /* 实时状态点：current扩散一圈，给「运行中 / 实时」这类指示灯用 */
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: currentColor;
+    animation: live 2.4s ease-out infinite;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes live {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+
+/* ==========================================================================
+   msg 领域样式：只使用 kit 令牌；通用外壳/表格/弹层由 kit 提供。
+   ========================================================================== */
+.msg-toolbar { display:flex; flex-wrap:nowrap; align-items:center; gap:12px; }
+.msg-toolbar-filters { display:flex; flex:1 1 0; min-width:0; flex-wrap:nowrap; align-items:center; gap:10px; overflow-x:auto; }
+.msg-filter-keyword { flex:1 1 180px; min-width:150px; max-width:240px; }
+.msg-filter-item { display:inline-flex; flex:1 1 0; min-width:120px; max-width:190px; }
+.msg-filter-item:has(.msg-filter-group) { flex:0 0 auto; max-width:none; }
+.msg-filter-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.msg-filter-label,.msg-filter-static { font-size:12px; color:var(--color-muted); white-space:nowrap; }
+.msg-toolbar-foot { display:flex; shrink:0; align-items:center; gap:8px; margin-left:auto; }
+.msg-mono { font-family:var(--font-mono); font-size:12px; }
+.msg-nowrap { white-space:nowrap; }
+.msg-break { word-break:break-all; }
+.msg-long-text { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.msg-table-actions { display:flex; flex-wrap:nowrap; white-space:nowrap; }
+.msg-json-editor,.msg-json-view,.msg-text-view { font-family:var(--font-mono) !important; font-size:12px !important; }
+.msg-json-view { margin:0; max-height:420px; overflow:auto; padding:12px 14px; border:1px solid var(--color-line); border-radius:8px; background:var(--color-sunken); white-space:pre-wrap; word-break:break-word; }
+.msg-text-view { margin:0; max-height:320px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+.msg-color-swatch { display:inline-block; width:14px; height:14px; border:1px solid var(--color-line-strong); border-radius:4px; }
+.msg-level-page { display:flex; flex:1 1 auto; flex-direction:column; gap:16px; min-height:640px; }
+.msg-level-group-panel,.msg-level-values-panel { display:flex; flex:1 1 0; flex-direction:column; min-height:320px; }
+.msg-chain { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.msg-chain-node { padding:6px 12px; border:1px solid var(--color-line); border-radius:8px; background:var(--color-sunken); font-size:12.5px; white-space:nowrap; }
+.msg-chain-arrow { color:var(--color-muted); }
+.msg-stat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px; }
+.msg-cell-with-tag { display:flex; min-width:0; align-items:center; gap:4px; }
+.msg-cell-ellipsis { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.msg-spec-table tbody tr:hover > td { background:var(--color-row-hover); }
+.msg-spec-table .msg-sticky-right { position:sticky; z-index:2; box-shadow:-1px 0 0 var(--color-line); }
+.msg-spec-table .msg-sticky-left { position:sticky; z-index:2; box-shadow:1px 0 0 var(--color-line); }
+.msg-spec-table thead .msg-sticky-right { z-index:7; background:var(--color-sunken); }
+.msg-spec-table .msg-seq { position:sticky; left:0; z-index:1; box-shadow:1px 0 0 var(--color-line); }
+.msg-spec-table thead .msg-seq { z-index:7; }
+.msg-density-middle tbody td { padding-top:5px; padding-bottom:5px; }
+.msg-density-compact tbody td { padding-top:2px; padding-bottom:2px; }
+@media (max-width: 991px) {
+  .msg-toolbar { flex-wrap:wrap; }
+  .msg-toolbar-filters { flex-basis:100%; flex-wrap:wrap; overflow:visible; }
+  .msg-filter-item,.msg-filter-keyword { flex:1 1 180px; max-width:none; }
+  .msg-toolbar-foot { width:100%; justify-content:flex-end; margin-left:0; }
+  .msg-stat-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+}
+
+/* 外键/主体下拉：两行候选项，名称在上、工号/ID/路径在下 */
+.msg-entity-option {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  padding-block: 2px;
+}
+
+.msg-entity-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-entity-option-detail {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 用户管理式选择面板：左树 + 右表，锚定在字段下方 */
+.msgp-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  text-align: left;
+  transition: border-color 0.15s;
+}
+
+.msgp-trigger:hover:not(:disabled) {
+  border-color: var(--color-accent-strong);
+}
+
+.msgp-trigger:focus-visible {
+  border-color: var(--color-accent);
+  outline: 2px solid rgba(22, 119, 255, 0.15);
+}
+
+.msgp-trigger:disabled {
+  background: var(--color-sunken);
+  color: var(--color-muted);
+}
+
+.msgp-trigger-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msgp-trigger-text.is-placeholder {
+  color: var(--color-muted);
+}
+
+.msgp-clear {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  color: var(--color-muted);
+  font-size: 10px;
+}
+
+.msgp-clear:hover {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+
+.msgp-arrow {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+
+.msgp-arrow.is-open {
+  transform: rotate(180deg);
+}
+
+/* 选择面板的 body 级 portal 宿主：不生成盒子，让面板的 `fixed` 真正相对视口，
+   同时保留 `data-theme` 的令牌继承。 */
+.msg-overlay-portal {
+  display: contents;
+}
+
+.msgp-panel {
+  position: fixed;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+
+.msgp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.msgp-head-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.msgp-head-count {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.msgp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.msgp-tab {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.msgp-tab:hover {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+
+.msgp-tab.is-active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 500;
+}
+
+.msgp-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.msgp-tree {
+  display: flex;
+  flex: 0 0 188px;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--color-line);
+}
+
+.msgp-tree-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.msgp-tree-search input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.msgp-tree-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.msgp-tree-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.msgp-tree-all span {
+  color: var(--color-muted);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.msgp-tree-all:hover,
+.msgp-tree-item:hover,
+.msgp-tree-row:has(.msgp-tree-item:hover) .msgp-tree-toggle {
+  background: var(--color-sunken);
+}
+
+.msgp-tree-all.is-active,
+.msgp-tree-item.is-active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.msgp-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.msgp-tree-toggle,
+.msgp-tree-toggle-space {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 15px;
+  height: 20px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 9px;
+}
+
+.msgp-tree-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msgp-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.msgp-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.msgp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  outline: none;
+}
+
+.msgp-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.msgp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.msgp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 10px;
+  background: var(--color-sunken);
+  color: var(--color-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.msgp-table tbody tr {
+  border-top: 1px solid var(--color-line);
+}
+
+.msgp-table tbody tr:hover {
+  background: var(--color-sunken);
+}
+
+.msgp-table tbody tr.is-active {
+  background: var(--color-accent-soft);
+}
+
+.msgp-table td {
+  padding: 6px 10px;
+  overflow: hidden;
+  color: var(--color-ink);
+  vertical-align: middle;
+}
+
+.msgp-col-id {
+  width: 150px;
+}
+
+.msgp-col-check {
+  width: 30px;
+  text-align: center;
+}
+
+.msgp-cell-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.msgp-cell-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msgp-cell-sub {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msgp-mono {
+  color: var(--color-ink-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.msgp-status {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 10.5px;
+  line-height: 18px;
+}
+
+.msgp-status.is-off {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.msgp-check {
+  color: var(--color-accent);
+  font-size: 11px;
+}
+
+.msgp-empty {
+  margin: 0;
+  padding: 32px 12px;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.msgp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.msgp-foot button {
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 11px;
+}
+
+.msgp-foot button:hover:not(:disabled) {
+  border-color: var(--color-accent-strong);
+  color: var(--color-accent);
+}
+
+.msgp-foot button:disabled {
+  opacity: 0.4;
+}
+

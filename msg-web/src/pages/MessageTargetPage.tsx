@@ -9,34 +9,36 @@
  * 保存后默认渠道不再参与投递，只保留为下次新建的模板。
  */
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, RotateCcw, Search } from 'lucide-react';
+import { useToast } from '@/components/ui/overlay';
+import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
+import { Form } from '../components/form';
+import type { ColumnsType } from '../components/table-types';
 import {
-  App as AntdApp,
   AutoComplete,
   Button,
   Card,
   Descriptions,
+  Drawer,
   Empty,
-  Form,
   Input,
+  Modal,
   Select,
   Space,
   Tag,
   Tooltip,
   Typography,
-} from 'antd';
-import { Modal, Drawer } from '../lib/federated-overlay';
-import type { ColumnsType } from 'antd/es/table';
-import { PlusOutlined, ReloadOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+} from '../components/ui/compat';
 import { crudOf } from '../api/crud';
 import type { DirectoryBundle, DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
 import { ManagedPicker } from '../components/ManagedPicker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
-import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
-import { useEventSources } from '../hooks/useEventSources';
 import { SpecTable, type SpecSort } from '../components/SpecTable';
 import { usePagedQuery } from '../hooks/usePagedQuery';
+import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
+import { useEventSources } from '../hooks/useEventSources';
 import { errorMessage, formatMs, shortId } from '../utils/format';
 
 const targetApi = crudOf('/msg/message-target');
@@ -47,7 +49,7 @@ const categoryApi = crudOf('/msg/target-category');
 const channelApi = crudOf('/msg/channel');
 const categoryChannelApi = crudOf('/msg/target-category-channel');
 
-interface TargetFormValues {
+interface TargetFormValues extends Record<string, unknown> {
   messageId?: string;
   targetCategoryId?: string;
   targetId?: string;
@@ -144,7 +146,7 @@ function labelOfChannel(row: Row): string {
 
 /** # 消息目标页 */
 export default function MessageTargetPage() {
-  const { message, modal } = AntdApp.useApp();
+  const toast = useToast();
   const [form] = Form.useForm<TargetFormValues>();
   const { sources } = useEventSources();
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
@@ -161,6 +163,10 @@ export default function MessageTargetPage() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
+  const [auditPassword, setAuditPassword] = useState('');
+  const [auditError, setAuditError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   /** 列头三态排序：服务端 `_orderBy`，null 用默认「最近更新在前」 */
   const [sort, setSort] = useState<SpecSort | null>(null);
 
@@ -378,7 +384,7 @@ export default function MessageTargetPage() {
     form.resetFields();
     const parsed = parseConditions(String(row.matchLabels ?? ''));
     if (parsed.invalid) {
-      message.warning('这条目标原有的生效条件无法解析，保存前请重新填写，否则条件会被清空');
+      toast.info('这条目标原有的生效条件无法解析，保存前请重新填写，否则条件会被清空');
     }
     form.setFieldsValue({
       messageId: String(row.messageId),
@@ -394,7 +400,7 @@ export default function MessageTargetPage() {
     const values = await form.validateFields();
     const channelIds = (values.channelIds ?? []).map(String);
     if (!channelIds.length) {
-      message.error('请至少绑定一个渠道');
+      toast.error('请至少绑定一个渠道');
       return;
     }
     // 条件：键值对拼成 JSON；空键的行直接忽略，重复键必须报错——
@@ -406,7 +412,7 @@ export default function MessageTargetPage() {
         continue;
       }
       if (key in conditionMap) {
-        message.error(`生效条件的键重复：${key}`);
+        toast.error(`生效条件的键重复：${key}`);
         return;
       }
       conditionMap[key] = String(row.value ?? '').trim();
@@ -426,39 +432,44 @@ export default function MessageTargetPage() {
     try {
       if (editing) {
         await targetApi.modify(body);
-        message.success('修改成功');
+        toast.success('修改成功');
       } else {
         await targetApi.add(body);
-        message.success('新增成功');
+        toast.success('新增成功');
       }
       setFormOpen(false);
       await loadOptions();
       reload();
     } catch (reason) {
-      message.error(errorMessage(reason));
+      toast.error(errorMessage(reason));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = (row: Row) => {
-    modal.confirm({
-      title: '删除消息目标？',
-      content: '该目标的渠道绑定会一起删除，消息本身不受影响。',
-      okText: '删除',
-      okType: 'danger',
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await targetApi.remove(row.id);
-          message.success('删除成功');
-          await loadOptions();
-          reload();
-        } catch (reason) {
-          message.error(errorMessage(reason));
-        }
-      },
-    });
+    setDeleteTarget(row);
+    setAuditPassword('');
+    setAuditError('');
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || !auditPassword.trim()) return;
+    setDeleting(true);
+    setAuditError('');
+    try {
+      await verifyAuditPassword(auditPassword);
+      await targetApi.remove(deleteTarget.id);
+      toast.success('删除成功');
+      setDeleteTarget(null);
+      setAuditPassword('');
+      await loadOptions();
+      reload();
+    } catch (reason) {
+      setAuditError(errorMessage(reason));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const columns: ColumnsType<Row> = [
@@ -478,7 +489,7 @@ export default function MessageTargetPage() {
       title: '目标类别',
       dataIndex: 'targetCategoryId',
       width: 150,
-      render: (value: string) => categoryRows.get(String(value))?.name ?? shortId(value),
+      render: (value: string) => <>{categoryRows.get(String(value))?.name ?? shortId(value)}</>,
     },
     {
       title: '目标标识',
@@ -610,13 +621,13 @@ export default function MessageTargetPage() {
             onClear={() => commitFilters({ targetId: '' })}
             onPressEnter={() => applyFilters(draft)}
           />
-          <Button type="primary" icon={<SearchOutlined />} onClick={() => applyFilters(draft)}>
+          <Button type="primary" icon={<Search size={14} />} onClick={() => applyFilters(draft)}>
             查询
           </Button>
-          <Button icon={<UndoOutlined />} onClick={resetFilters}>
+          <Button icon={<RotateCcw size={14} />} onClick={resetFilters}>
             重置
           </Button>
-          <Button icon={<ReloadOutlined />} onClick={reload}>
+          <Button icon={<RotateCcw size={14} />} onClick={reload}>
             刷新
           </Button>
         </Space>
@@ -638,7 +649,7 @@ export default function MessageTargetPage() {
           </Space>
         }
         extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
+          <Button type="primary" icon={<Plus size={14} />} onClick={openAdd}>
             新增消息目标
           </Button>
         }
@@ -687,7 +698,7 @@ export default function MessageTargetPage() {
         width={680}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" initialValues={{ targetId: '', channelIds: [] }}>
+        <Form form={form}>
           <Form.Item name="messageId" label="消息" rules={[{ required: true, message: '请选择消息' }]}>
             <ManagedPicker
               bundle={messageBundle}
@@ -759,7 +770,7 @@ export default function MessageTargetPage() {
                   <Button
                     type="dashed"
                     block
-                    icon={<PlusOutlined />}
+                    icon={<Plus size={14} />}
                     onClick={() => add({ key: '', value: '' })}
                   >
                     添加生效条件
@@ -784,6 +795,25 @@ export default function MessageTargetPage() {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="删除消息目标？"
+        onCancel={() => setDeleteTarget(null)}
+        onOk={confirmDelete}
+        okText="确认删除"
+        cancelText="取消"
+        confirmLoading={deleting}
+        width={520}
+        maskClosable={!deleting}
+      >
+        <div className="space-y-3">
+          <p className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            该目标的渠道绑定会一起删除，消息本身不受影响。删除需要审核口令。
+          </p>
+          <AuditPasswordField value={auditPassword} onChange={setAuditPassword} error={auditError || undefined} disabled={deleting} />
+        </div>
       </Modal>
 
       <Drawer
