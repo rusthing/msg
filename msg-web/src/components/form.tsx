@@ -6,6 +6,7 @@
  * touched 集合决定，避免迁移时改变后端 ModifyDto 的提交契约。
  */
 import {
+  Children,
   cloneElement,
   createContext,
   isValidElement,
@@ -223,6 +224,11 @@ interface FormContextValue {
 }
 
 const FormContext = createContext<FormContextValue | null>(null);
+const FormListContext = createContext<NamePath>([]);
+
+export function joinNamePath(prefix: NamePath, name: NamePath): Array<string | number> {
+  return [...segments(prefix), ...segments(name)];
+}
 
 export function useFormContext(): FormContextValue {
   const context = useContext(FormContext);
@@ -300,7 +306,8 @@ export function FormItem({
   children: ReactNode;
 }) {
   const { form, onValuesChange } = useFormContext();
-  const path = name ?? [];
+  const listPath = useContext(FormListContext);
+  const path = name === undefined ? [] : joinNamePath(listPath, name);
   const key = pathKey(path);
   useSyncExternalStore(form.subscribe, () => form.version, () => form.version);
   const rulesRef = useRef(rules);
@@ -332,7 +339,9 @@ export function FormItem({
     onValuesChange?.(changed, form.getFieldsValue());
   };
 
-  const child = children as React.ReactElement<Record<string, unknown>>;
+  const controlChild = Children.toArray(children).find(isValidElement) as
+    | React.ReactElement<Record<string, unknown>>
+    | undefined;
   const childProps: Record<string, unknown> = {
     [valuePropName]: value ?? (valuePropName === "checked" ? false : ""),
     onChange: (next: unknown) => {
@@ -343,11 +352,11 @@ export function FormItem({
             ]
           : next;
       setValue(actual);
-      const original = child.props.onChange as ((value: unknown) => void) | undefined;
+      const original = controlChild?.props.onChange as ((value: unknown) => void) | undefined;
       original?.(actual);
     },
     onBlur: (event: unknown) => {
-      const original = child.props.onBlur as ((value: unknown) => void) | undefined;
+      const original = controlChild?.props.onBlur as ((value: unknown) => void) | undefined;
       original?.(event);
       void form.validateField(path).then((message) => {
         form.setFields([{ name: path, touched: true, errors: message ? [message] : [] }]);
@@ -355,7 +364,7 @@ export function FormItem({
     },
   };
   if (valuePropName === "checked") childProps.checked = Boolean(value);
-  const cloned = cloneField(child, childProps);
+  const cloned = cloneField(children, childProps);
 
   if (noStyle) return cloned;
   return (
@@ -373,10 +382,14 @@ export function FormItem({
   );
 }
 
-// Separate helper keeps JSX cloning typings contained.
-function cloneField(child: React.ReactElement<Record<string, unknown>>, props: Record<string, unknown>) {
-  if (!isValidElement(child)) return child;
-  return cloneElement(child, props);
+// 保留控件后的条件提示等兄弟节点，只给第一个有效控件注入表单属性。
+function cloneField(child: React.ReactNode, props: Record<string, unknown>) {
+  let cloned = false;
+  return Children.map(child, (node) => {
+    if (cloned || !isValidElement(node)) return node;
+    cloned = true;
+    return cloneElement(node as React.ReactElement<Record<string, unknown>>, props);
+  });
 }
 
 export function FormList({
@@ -390,17 +403,19 @@ export function FormList({
   ) => ReactNode;
 }) {
   const { form } = useFormContext();
+  const parentPath = useContext(FormListContext);
+  const path = joinNamePath(parentPath, name);
   useSyncExternalStore(form.subscribe, () => form.version, () => form.version);
-  const values = form.getFieldValue(name);
+  const values = form.getFieldValue(path);
   const rows = Array.isArray(values) ? values : [];
   const fields = rows.map((_, index) => ({ key: index, name: index }));
   return (
-    <>
+    <FormListContext.Provider value={path}>
       {children(fields, {
-        add: (value) => form.setFieldValue(name, [...rows, value ?? {}]),
-        remove: (index) => form.setFieldValue(name, rows.filter((_, rowIndex) => rowIndex !== index)),
+        add: (value) => form.setFieldValue(path, [...rows, value ?? {}]),
+        remove: (index) => form.setFieldValue(path, rows.filter((_, rowIndex) => rowIndex !== index)),
       })}
-    </>
+    </FormListContext.Provider>
   );
 }
 
