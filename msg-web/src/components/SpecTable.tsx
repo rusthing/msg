@@ -171,15 +171,24 @@ export function SpecTable<T extends object>({
                 const dataIndex = column.dataIndex ? String(column.dataIndex) : "";
                 const sortKey = dataIndex ? toSnakeCase(dataIndex) : "";
                 const active = sortKey && sort?.field === sortKey ? sort.dir : null;
-                const sortable = onSortChange && dataIndex && column.sortable !== false && column.key !== "actions";
+                const sortable = Boolean(onSortChange && dataIndex && column.sortable !== false && column.key !== "actions");
+                const activateSort = () => {
+                  if (!onSortChange) return;
+                  const current: ColumnSort | null = sort ? { key: sort.field, direction: sort.dir } : null;
+                  const next = nextColumnSort(current, sortKey);
+                  onSortChange(next ? { field: next.key, dir: next.direction } : null);
+                };
                 return (
                   <th
                     key={id}
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : sortable ? "none" : undefined}
-                    onClick={sortable ? () => {
-                      const current: ColumnSort | null = sort ? { key: sort.field, direction: sort.dir } : null;
-                      const next = nextColumnSort(current, sortKey);
-                      onSortChange(next ? { field: next.key, dir: next.direction } : null);
+                    tabIndex={sortable ? 0 : undefined}
+                    onClick={sortable ? activateSort : undefined}
+                    onKeyDown={sortable ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        activateSort();
+                      }
                     } : undefined}
                     className={cn(
                       "whitespace-nowrap border-b border-line bg-sunken px-3 py-2 text-[11px] font-medium text-muted",
