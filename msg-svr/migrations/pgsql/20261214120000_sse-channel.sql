@@ -51,7 +51,8 @@ comment on table public.msg_channel is
 insert into public.msg_channel
     (id, channel_type, name, options, payload_template, remark, enabled,
      creater_id, create_ms, updater_id, update_ms)
-select 6, 'sse', 'Web 客户端渠道', '{"auth":"gateway-user"}', null,
+select (select coalesce(max(id), 0) + 1 from public.msg_channel),
+       'sse', 'Web 客户端渠道', '{"auth":"gateway-user"}', null,
        '浏览器 EventSource 长连接：按用户 ID 精确投递，身份取网关注入的 X-User-Id',
        true, 0, 1797273600000, 0, 1797273600000
 where not exists (
@@ -60,7 +61,8 @@ where not exists (
 
 insert into public.msg_delivery_queue
     (id, code, name, persisted, remark, creater_id, create_ms, updater_id, update_ms)
-select 3, 'msg.delivery.sse', 'sse 投递队列', false,
+select (select coalesce(max(id), 0) + 1 from public.msg_delivery_queue),
+       'msg.delivery.sse', 'sse 投递队列', false,
        '浏览器 SSE 长连接广播：所有实例都收，谁持有该用户连接谁写',
        0, 1797273600000, 0, 1797273600000
 where not exists (
@@ -70,7 +72,8 @@ where not exists (
 insert into public.msg_target_category_channel
     (id, target_category_id, channel_id, is_default,
      creater_id, create_ms, updater_id, update_ms)
-select 9, (select id from public.msg_target_category where code = 'user'),
+select (select coalesce(max(id), 0) + 1 from public.msg_target_category_channel),
+       (select id from public.msg_target_category where code = 'user'),
        (select id from public.msg_channel where channel_type = 'sse' limit 1),
        false, 0, 1797273600000, 0, 1797273600000
 where exists (select 1 from public.msg_target_category where code = 'user')
