@@ -59,7 +59,9 @@ pub async fn stream(headers: HeaderMap) -> Response {
     // 这个窗口里新产生的帧会丢，但前端重连后本来就会重新拉 summary 补齐。
     let replay = replay_frames(user_id, last_event_id).await;
 
-    let _guard = conn::register_user(user_id, sender.clone());
+    // 守卫必须活到响应体结束：SSE 的 handler 返回时连接还在传输，
+    // 提前 drop 会让连接立刻从注册表消失，发送器就找不到这个人。
+    let guard = conn::register_user(user_id, sender.clone());
     for frame in replay {
         if sender.try_send(frame).is_err() {
             break;
@@ -81,11 +83,14 @@ pub async fn stream(headers: HeaderMap) -> Response {
 
     info!("桌面 SSE 通道已连接: user_id={user_id}, last_event_id={last_event_id:?}");
 
-    let body = Body::from_stream(stream::unfold(receiver, |mut rx| async move {
-        rx.recv()
-            .await
-            .map(|text| (Ok::<_, Infallible>(Bytes::from(text)), rx))
-    }));
+    let body = Body::from_stream(stream::unfold(
+        (receiver, guard),
+        |(mut rx, guard)| async move {
+            rx.recv()
+                .await
+                .map(|text| (Ok::<_, Infallible>(Bytes::from(text)), (rx, guard)))
+        },
+    ));
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "text/event-stream; charset=utf-8")
