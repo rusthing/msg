@@ -388,6 +388,11 @@
 .msg-spec-table thead .msg-sticky-right { z-index:7; background:var(--color-sunken); }
 .msg-spec-table .msg-seq { position:sticky; left:0; z-index:1; box-shadow:1px 0 0 var(--color-line); }
 .msg-spec-table thead .msg-seq { z-index:7; }
+.msg-table-scroll[data-compact-pins] .msg-spec-table .msg-sticky-left,
+.msg-table-scroll[data-compact-pins] .msg-spec-table .msg-seq {
+  position: static;
+  box-shadow: none;
+}
 .msg-density-middle tbody td { padding-top:5px; padding-bottom:5px; }
 .msg-density-compact tbody td { padding-top:2px; padding-bottom:2px; }
 @media (max-width: 991px) {

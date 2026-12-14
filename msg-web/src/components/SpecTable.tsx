@@ -2,7 +2,7 @@
  * msg 统一规范表格：kit 令牌、满高滚动、吸顶表头、序号、三态排序、
  * 列宽/显隐/密度偏好、刷新与全屏。列定义沿用 msg 元数据形状。
  */
-import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import { Pagination } from "@/components/ui/primitives";
 import {
@@ -55,6 +55,9 @@ function valueAt(record: object, path: string | undefined): unknown {
 function columnId<T>(column: ColumnType<T>, index: number): string {
   return column.key ?? (column.dataIndex ? String(column.dataIndex) : `col-${index}`);
 }
+export function shouldCompactPins(leftWidth: number, rightWidth: number, availableWidth: number): boolean {
+  return leftWidth + rightWidth + 160 > availableWidth;
+}
 
 export function SpecTable<T extends object>({
   pageKey,
@@ -76,6 +79,7 @@ export function SpecTable<T extends object>({
 }: SpecTableProps<T>) {
   const [prefs, setPrefs] = useState<TablePrefs>(() => readTablePrefs(pageKey));
   const [fullscreen, setFullscreen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const toolColumns = useMemo<TableToolsColumn[]>(
     () =>
@@ -120,6 +124,27 @@ export function SpecTable<T extends object>({
     rightOffset += item.column.width ?? 160;
   }
 
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    const sync = () => {
+      const pinnedWidth = (selector: string) => [...scroll.querySelectorAll<HTMLElement>(selector)].reduce(
+        (sum, cell) => sum + (getComputedStyle(cell).display === "none" ? 0 : cell.getBoundingClientRect().width),
+        0,
+      );
+      const leftWidth = pinnedWidth("thead th.msg-sticky-left, thead th.msg-seq");
+      const rightWidth = pinnedWidth("thead th.msg-sticky-right");
+      scroll.toggleAttribute("data-compact-pins", shouldCompactPins(leftWidth, rightWidth, scroll.clientWidth));
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(scroll);
+    const head = scroll.querySelector("thead tr");
+    if (head) observer.observe(head);
+    return () => observer.disconnect();
+  }, [ordered, prefs.widths, seq, rowSelection, fullscreen]);
+
   return (
     <div
       className={cn(
@@ -158,7 +183,7 @@ export function SpecTable<T extends object>({
         </div>
       </div>
 
-      <div className="msg-table-scroll min-h-0 flex-1 overflow-auto rounded-lg border border-line">
+      <div ref={scrollRef} className="msg-table-scroll min-h-0 flex-1 overflow-auto rounded-lg border border-line">
         <table
           className={cn("msg-spec-table w-full border-separate border-spacing-0 text-left", `msg-density-${prefs.density}`)}
           style={{ minWidth }}
