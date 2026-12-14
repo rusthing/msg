@@ -21,6 +21,10 @@ use std::fmt;
 pub enum ChannelCode {
     /// WebSocket 长连接（大屏）
     Websocket,
+    /// Server-Sent Events 长连接（登录用户的桌面/浏览器）
+    ///
+    /// 单向：服务端 → 浏览器；身份由网关注入的 `X-User-Id` 决定，不用共享令牌。
+    Sse,
     /// Core NATS 主题（主题与报文帧由注册渠道的一方写在 options / 载荷模板里）
     Nats,
     /// 短信网关
@@ -31,10 +35,11 @@ pub enum ChannelCode {
 
 impl ChannelCode {
     /// 所有内置类型，按编码字典序排列
-    pub const ALL: [ChannelCode; 4] = [
+    pub const ALL: [ChannelCode; 5] = [
         ChannelCode::Email,
         ChannelCode::Nats,
         ChannelCode::Sms,
+        ChannelCode::Sse,
         ChannelCode::Websocket,
     ];
 
@@ -44,6 +49,7 @@ impl ChannelCode {
             ChannelCode::Email => "email",
             ChannelCode::Nats => "nats",
             ChannelCode::Sms => "sms",
+            ChannelCode::Sse => "sse",
             ChannelCode::Websocket => "websocket",
         }
     }
@@ -82,6 +88,6 @@ mod tests {
     /// 新增类型时把这里改成新数量：提醒人别只加变体忘了 ALL
     #[test]
     fn all_covers_every_variant() {
-        assert_eq!(ChannelCode::ALL.len(), 4);
+        assert_eq!(ChannelCode::ALL.len(), 5);
     }
 }

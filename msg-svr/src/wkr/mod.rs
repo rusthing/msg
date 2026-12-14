@@ -33,6 +33,7 @@ pub mod conn;
 pub(crate) mod deliver_result;
 pub mod desktop;
 mod sub;
+mod sse_handler;
 mod ws_handler;
 
 use crate::config::get_msg_config;
@@ -56,10 +57,10 @@ static BUILD_WKR_ROUTER: fn() -> Router = build_wkr_router;
 
 fn build_wkr_router() -> Router {
     let path = get_msg_config().ws.path.clone();
-    info!("注册消息长连接路由: {path} 与个人桌面通道 /msg/my/ws");
+    info!("注册消息长连接路由: {path}、个人桌面通道 /msg/my/sse");
     Router::new()
         .route(&path, get(ws_handler::upgrade))
-        .route("/msg/my/ws", get(ws_handler::upgrade_user))
+        .route("/msg/my/sse", get(sse_handler::stream))
 }
 
 /// # 装配投递执行器
@@ -71,7 +72,6 @@ pub async fn setup_wkr() -> anyhow::Result<()> {
     conn::close_all();
 
     channel::init_senders();
-    desktop::setup().await?;
     watch_terminate_signal();
 
     // 投递队列变更：各节点重新查库、换快照并增删订阅

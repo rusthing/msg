@@ -4,8 +4,11 @@
 //! 前端传入别人的 ID 就会越权。这里所有方法都只接收已经由登录上下文解析出的
 //! `user_id`，查询和更新同时限定 `target_category=user` 与 `target_id=user_id`。
 //!
-//! 只展示渠道已经回写为成功（1）或已读（3）的目标。投递中、失败、跳过的记录
-//! 不是用户可阅读的消息，也不计入未读。
+//! 可见性只看「这个人是不是被投递了」：外部渠道（短信 / 邮件 / SSE）的发送成败
+//! 不影响收件箱。短信没发出去，不代表这条消息不该出现在用户的桌面收件箱里；
+//! 反过来，桌面能读到也不意味着短信一定发成功了。
+//!
+//! 未读只看 `Read` 标记，所以投递中、发送失败的消息同样计入未读，直到用户点开。
 
 use msg_api::dic::DeliverTargetStatus;
 use msg_api::mo::{
@@ -135,16 +138,12 @@ impl MsgMyInboxSvc {
         let mut query = msg_delivery_target::Entity::find()
             .filter(msg_delivery_target::Column::TargetCategoryId.eq(user_category_id))
             .filter(msg_delivery_target::Column::TargetId.eq(user_id.to_string()))
-            .filter(visible_status_condition())
             .filter(
                 msg_delivery_target::Column::DeliveryId
                     .in_subquery(delivery_id_query(kind, &classification)),
             );
         if unread_only {
-            query = query.filter(
-                msg_delivery_target::Column::DeliverTargetStatus
-                    .eq(DeliverTargetStatus::Success as i16),
-            );
+            query = query.filter(unread_condition());
         }
         query = query
             .order_by_desc(msg_delivery_target::Column::CreateMs)
@@ -188,7 +187,6 @@ impl MsgMyInboxSvc {
         let target = msg_delivery_target::Entity::find_by_id(target_id as i64)
             .filter(msg_delivery_target::Column::TargetCategoryId.eq(user_category_id))
             .filter(msg_delivery_target::Column::TargetId.eq(user_id.to_string()))
-            .filter(visible_status_condition())
             .one(db)
             .await
             .map_err(DaoError::from)?
@@ -235,10 +233,7 @@ impl MsgMyInboxSvc {
                 )
                 .filter(msg_delivery_target::Column::TargetCategoryId.eq(user_category_id))
                 .filter(msg_delivery_target::Column::TargetId.eq(user_id.to_string()))
-                .filter(
-                    msg_delivery_target::Column::DeliverTargetStatus
-                        .eq(DeliverTargetStatus::Success as i16),
-                )
+                .filter(unread_condition())
                 .filter(
                     msg_delivery_target::Column::DeliveryId
                         .in_subquery(delivery_id_query(kind, &classification)),
@@ -253,13 +248,14 @@ impl MsgMyInboxSvc {
     }
 }
 
-fn visible_status_condition() -> Condition {
-    Condition::any()
-        .add(
-            msg_delivery_target::Column::DeliverTargetStatus
-                .eq(DeliverTargetStatus::Success as i16),
-        )
-        .add(msg_delivery_target::Column::DeliverTargetStatus.eq(DeliverTargetStatus::Read as i16))
+/// 未读：用户还没读过。
+///
+/// 外部渠道的发送结果不参与收件箱可见性：短信失败、投递中都只是渠道侧的事实，
+/// 消息对用户依然可读。同一条投递在桌面先看到、短信随后失败，不应该从收件箱消失。
+fn unread_condition() -> Condition {
+    Condition::all().add(
+        msg_delivery_target::Column::DeliverTargetStatus.ne(DeliverTargetStatus::Read as i16),
+    )
 }
 
 async fn user_category_id(db: &sea_orm::DatabaseConnection) -> Result<i64, SvcError> {
@@ -430,12 +426,7 @@ async fn count_targets(
                 .in_subquery(delivery_id_query(kind, classification)),
         );
     if unread_only {
-        query = query.filter(
-            msg_delivery_target::Column::DeliverTargetStatus
-                .eq(DeliverTargetStatus::Success as i16),
-        );
-    } else {
-        query = query.filter(visible_status_condition());
+        query = query.filter(unread_condition());
     }
     let count = query.count(db).await.map_err(DaoError::from)?;
     Ok(count)
@@ -451,7 +442,6 @@ async fn latest_item(
     let targets = msg_delivery_target::Entity::find()
         .filter(msg_delivery_target::Column::TargetCategoryId.eq(user_category_id))
         .filter(msg_delivery_target::Column::TargetId.eq(user_id.to_string()))
-        .filter(visible_status_condition())
         .filter(
             msg_delivery_target::Column::DeliveryId
                 .in_subquery(delivery_id_query(kind, classification)),

@@ -20,6 +20,7 @@
 pub mod email;
 pub mod nats;
 pub mod sms;
+pub mod sse;
 pub mod websocket;
 
 use async_trait::async_trait;
@@ -80,6 +81,7 @@ static SENDERS: OnceLock<Vec<Arc<dyn ChannelSender>>> = OnceLock::new();
 pub fn init_senders() {
     let _ = SENDERS.set(vec![
         Arc::new(websocket::WebSocketSender),
+        Arc::new(sse::SseSender),
         Arc::new(nats::NatsSender),
         Arc::new(sms::SmsSender),
         Arc::new(email::EmailSender),

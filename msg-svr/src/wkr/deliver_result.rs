@@ -24,11 +24,9 @@ use crate::svc::{
 use crate::utils::server_now_ms;
 use crate::wkr::channel::SendOutcome;
 use idworker::next_id;
-use msg_api::cst::TARGET_ID_ALL;
+use msg_api::cst::{ChannelCode, TARGET_ID_ALL};
 use msg_api::dic::{DeliverChannelStatus, DeliverStatus, DeliverTargetStatus};
-use msg_api::mo::{
-    msg_delivery, msg_delivery_target, msg_event_source, msg_message_category, msg_target_category,
-};
+use msg_api::mo::msg_delivery_target;
 use msg_api::msg::DeliveryMsg;
 use robotech::api::U64;
 use robotech::db::get_db_conn;
@@ -93,6 +91,18 @@ pub async fn record_with_note(
         debug!(
             "广播投递本实例无连接，跳过回写: category={}, event_code={}",
             task.target_category_code, task.event_code
+        );
+        return Ok(());
+    }
+
+    // web 端长连接：用户不在线是常态，不是投递失败。消息已经落成收件箱记录，
+    // 重连后由列表补齐；这里不回写，避免把「离线」记成失败、污染渠道成功率。
+    if matches!(outcome, SendOutcome::NoConnection)
+        && task.channel_type == ChannelCode::Sse.as_str()
+    {
+        debug!(
+            "sse 渠道本实例无连接，跳过回写: user={}, event_code={}",
+            task.target_id, task.event_code
         );
         return Ok(());
     }
@@ -240,10 +250,10 @@ async fn refresh_target(
     };
 
     // 已读是用户意图，成功也是终态：迟到回执不能把它们覆盖回失败/未读。
-    // 条件更新保证多个渠道同时回执时只有第一次状态推进成功，桌面提醒也只发一次。
+    // 条件更新保证多个渠道同时回执时只有第一次状态推进成功。
     // 人工重投会先把目标显式重置为 Delivering，因此不受这个终态保护影响。
     let now = server_now_ms() as i64;
-    let updated = msg_delivery_target::Entity::update_many()
+    msg_delivery_target::Entity::update_many()
         .col_expr(
             msg_delivery_target::Column::DeliverTargetStatus,
             sea_orm::sea_query::Expr::value(status as i16),
@@ -265,78 +275,7 @@ async fn refresh_target(
         .await
         .map_err(|e| format!("回写投递目标状态失败: {e}"))?;
 
-    if status == DeliverTargetStatus::Success && updated.rows_affected > 0 {
-        publish_user_desktop(db, delivery_target_id, delivery_id).await;
-    }
-
     refresh_delivery(db, delivery_id).await
-}
-
-/// 首次送达时给具体用户的桌面通道发一次提醒。任何查询/发布失败都只记日志，
-/// 不回滚或阻断投递状态汇总：桌面提醒不能影响消息主链路。
-async fn publish_user_desktop(
-    db: &DatabaseConnection,
-    delivery_target_id: u64,
-    delivery_id: u64,
-) {
-    let result = async {
-        let target = msg_delivery_target::Entity::find_by_id(delivery_target_id as i64)
-            .one(db)
-            .await?;
-        let Some(target) = target else {
-            return Ok::<(), sea_orm::DbErr>(());
-        };
-        let category = msg_target_category::Entity::find_by_id(target.target_category_id)
-            .one(db)
-            .await?;
-        if category.as_ref().is_none_or(|row| row.code != "user") {
-            return Ok(());
-        }
-        let Ok(user_id) = target.target_id.parse::<u64>() else {
-            return Ok(());
-        };
-        let Some(delivery) = msg_delivery::Entity::find_by_id(delivery_id as i64)
-            .one(db)
-            .await?
-        else {
-            return Ok(());
-        };
-        let message_category =
-            msg_message_category::Entity::find_by_id(delivery.message_category_id)
-                .one(db)
-                .await?;
-        let source = msg_event_source::Entity::find_by_id(delivery.event_source_id)
-            .one(db)
-            .await?;
-        let alarm_category = crate::cache::get_message_cache()
-            .get(&delivery.event_code)
-            .filter(|cached| cached.category.id as i64 == delivery.message_category_id)
-            .map(|cached| cached.category.alarm);
-
-        crate::wkr::desktop::publish(&crate::wkr::desktop::DesktopNotification {
-            recipients: vec![user_id],
-            delivery_id: Some(delivery_id),
-            event_code: delivery.event_code,
-            category_code: message_category.map(|row| row.code).unwrap_or_default(),
-            event_source_code: source.map(|row| row.code).unwrap_or_default(),
-            level_code: delivery.level_code,
-            level_value: delivery.level_value,
-            level_group_code: delivery.level_group_code,
-            alarm_category,
-            title: delivery.title,
-            content: delivery.content,
-            ext: delivery.ext,
-            business_id: Some(delivery.business_id.max(0) as u64),
-            business_trigger_ms: Some(delivery.business_trigger_ms.max(0) as u64),
-            receive_ms: delivery.receive_ms.max(0) as u64,
-        })
-        .await;
-        Ok(())
-    }
-    .await;
-    if let Err(error) = result {
-        warn!(delivery_target_id, "发布桌面送达提醒失败: {error}");
-    }
 }
 
 /// 该投递的所有目标全部到终态后，汇总投递状态

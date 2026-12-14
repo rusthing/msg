@@ -1,44 +1,21 @@
-//! 桌面登录用户的内部实时通知。
+//! 桌面推送帧的组装。
 //!
-//! 消息只由一个 NATS 消费者处理，但用户的浏览器连接可能落在任意实例，因此
-//! 这里用 Core NATS 广播一次内部事件；每个实例只向自己本地的、已经通过网关
-//! 认证的用户连接转发。内部事件的 `recipients` 不会下发给浏览器。
+//! 帧由 `sse` 渠道发送器在投递时生成：`msg.delivery.sse` 是广播队列，所有实例都
+//! 收到任务，只有持有该用户连接的那个实例真正写出去。这里只负责把投递快照拼成
+//! 浏览器认识的 JSON，分类口径与收件箱保持一致，不再经过内部 NATS 主题。
 
-use crate::wkr::conn;
-use serde::{Deserialize, Serialize};
+use crate::mo::{msg_delivery, msg_event_source, msg_message_category};
+use msg_api::msg::DeliveryMsg;
+use serde::Serialize;
+use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
-use tracing::{debug, warn};
 
-const DESKTOP_EVENT_SUBJECT: &str = "msg.desktop.user-event";
-static SUBSCRIBED: AtomicBool = AtomicBool::new(false);
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DesktopNotification {
-    /// 本次展开后的具体用户 ID；角色/组织已在展开阶段变成用户。
-    pub recipients: Vec<u64>,
-    pub delivery_id: Option<u64>,
-    pub event_code: String,
-    pub category_code: String,
-    pub event_source_code: String,
-    pub level_code: Option<String>,
-    pub level_value: Option<i16>,
-    pub level_group_code: Option<String>,
-    /// 消息缓存按完整类别子树计算；旧生产者/缓存未就绪时为 None，接收端回退到编码判定。
-    #[serde(default)]
-    pub alarm_category: Option<bool>,
-    pub title: String,
-    pub content: String,
-    pub ext: Option<String>,
-    pub business_id: Option<u64>,
-    pub business_trigger_ms: Option<u64>,
-    pub receive_ms: u64,
-}
+/// 桌面推送的 SSE 事件名：浏览器用 `addEventListener` 订阅这个名称。
+pub const DESKTOP_EVENT_NAME: &str = "desktop-notification";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DesktopPush {
+pub struct DesktopPush {
     r#type: &'static str,
     delivery_id: Option<u64>,
     event_code: String,
@@ -122,30 +99,113 @@ pub fn is_alarm_event(
             .is_some_and(|code| matches!(code.trim(), "default_alarm_level" | "national_emergency"))
 }
 
-pub async fn publish(notification: &DesktopNotification) {
-    if notification.recipients.is_empty() {
-        return;
-    }
+/// # 组装一帧桌面推送
+///
+/// 从投递记录读标题/内容/附加内容与级别快照，类别与来源编码用来分桶（消息 / 报警），
+/// 口径与收件箱一致：同一件事在实时帧和刷新后的列表里必须落在同一个桶。
+///
+/// 返回 `None` 表示这条投递不该出现在桌面（定位卡遥控下行），调用方按「无内容可发」处理。
+pub async fn build_push(
+    db: &DatabaseConnection,
+    delivery_id: i64,
+) -> Result<Option<DesktopPush>, sea_orm::DbErr> {
+    let Some(delivery) = msg_delivery::Entity::find_by_id(delivery_id).one(db).await? else {
+        return Ok(None);
+    };
+    let message_category = msg_message_category::Entity::find_by_id(delivery.message_category_id)
+        .one(db)
+        .await?;
+    let source = msg_event_source::Entity::find_by_id(delivery.event_source_id)
+        .one(db)
+        .await?;
+    let alarm_category = crate::cache::get_message_cache()
+        .get(&delivery.event_code)
+        .filter(|cached| cached.category.id as i64 == delivery.message_category_id)
+        .map(|cached| cached.category.alarm);
+    let category_code = message_category.map(|row| row.code).unwrap_or_default();
+    let source_code = source.map(|row| row.code).unwrap_or_default();
     let kind = kind_of(
-        &notification.category_code,
-        &notification.event_source_code,
-        &notification.event_code,
-        notification.level_group_code.as_deref(),
-        notification.alarm_category,
+        &category_code,
+        &source_code,
+        &delivery.event_code,
+        delivery.level_group_code.as_deref(),
+        alarm_category,
     );
-    // 普通遥控下行不是桌面消息；若它同时满足报警语义，则仍归入报警并提醒。
-    if kind == "message" && notification.category_code == "locator_card" {
-        return;
+    if kind == "message" && category_code == "locator_card" {
+        return Ok(None);
     }
-    if let Err(error) =
-        robotech::mq::nats::publish(DESKTOP_EVENT_SUBJECT, notification, false).await
-    {
-        // 实时提醒只是增强能力；持久化消息仍可通过轮询看到，不能影响主投递链路。
-        warn!("发布桌面实时通知失败: {error}");
+
+    Ok(Some(DesktopPush {
+        r#type: DESKTOP_EVENT_NAME,
+        delivery_id: Some(delivery.id.max(0) as u64),
+        event_code: delivery.event_code,
+        kind,
+        level_code: delivery.level_code,
+        level_value: delivery.level_value,
+        title: delivery.title,
+        content: delivery.content,
+        ext: delivery.ext,
+        business_id: Some(delivery.business_id.max(0) as u64),
+        business_trigger_ms: Some(delivery.business_trigger_ms.max(0) as u64),
+        receive_ms: delivery.receive_ms.max(0) as u64,
+        send_ms: wheel_rs::time_utils::now_ms() as u64,
+    }))
+}
+
+/// # 组装非持久化消息的桌面帧
+///
+/// 没有投递记录可查，类别与来源编码从消息缓存取（与 `kind_of` 的口径一致），
+/// 级别快照缺省。帧里没有 `delivery_id`，浏览器不会把它当成可补发的锚点。
+pub fn build_push_live(task: &DeliveryMsg) -> Option<DesktopPush> {
+    let cache = crate::cache::get_message_cache();
+    let cached = cache.get(&task.event_code);
+    let category_code = cached.map(|c| c.category.code.clone()).unwrap_or_default();
+    let source_code = cached.map(|c| c.source.code.clone()).unwrap_or_default();
+    let alarm_category = cached.map(|c| c.category.alarm);
+    let kind = kind_of(
+        &category_code,
+        &source_code,
+        &task.event_code,
+        None,
+        alarm_category,
+    );
+    if kind == "message" && category_code == "locator_card" {
+        return None;
+    }
+
+    Some(DesktopPush {
+        r#type: DESKTOP_EVENT_NAME,
+        delivery_id: None,
+        event_code: task.event_code.clone(),
+        kind,
+        level_code: None,
+        level_value: None,
+        title: task.title.clone(),
+        content: task.content.clone(),
+        ext: task.ext.clone(),
+        business_id: task.business_id,
+        business_trigger_ms: task.business_trigger_ms,
+        receive_ms: task.create_ms,
+        send_ms: wheel_rs::time_utils::now_ms() as u64,
+    })
+}
+
+impl DesktopPush {
+    /// SSE 帧：`id` 用投递 ID，浏览器重连时通过 `Last-Event-ID` 原样带回。
+    ///
+    /// 非持久化消息没有投递 ID，省略 `id` 行——发一个空 id 会把浏览器的
+    /// `lastEventId` 重置掉，反而丢掉落线前的锚点。
+    /// JSON 序列化会把字符串里的换行转义成 `\n`，不会破坏 `data:` 的单行约定。
+    pub fn to_sse_frame(&self) -> String {
+        let data = serde_json::to_string(self).unwrap_or_default();
+        let id_line = self
+            .delivery_id
+            .map(|value| format!("id: {value}\n"))
+            .unwrap_or_default();
+        format!("{id_line}event: {DESKTOP_EVENT_NAME}\ndata: {data}\n\n")
     }
 }
 
-/// 幂等注册：`setup_wkr` 热更新可能重复执行，但同一进程只需要一个广播订阅。
 #[cfg(test)]
 mod tests {
     use super::{alarm_category_ids, is_alarm_event};
@@ -200,62 +260,4 @@ mod tests {
         // 标题里出现“报警”不是分类依据，避免普通公告被误报。
         assert!(!is_alarm_event("notice", "system", "system.notice", None));
     }
-}
-
-pub async fn setup() -> anyhow::Result<()> {
-    if SUBSCRIBED.swap(true, Ordering::AcqRel) {
-        return Ok(());
-    }
-    robotech::mq::nats::subscribe(
-        DESKTOP_EVENT_SUBJECT,
-        None,
-        None,
-        None,
-        |message| async move {
-            let notification = match serde_json::from_slice::<DesktopNotification>(&message.payload)
-            {
-                Ok(value) => value,
-                Err(error) => {
-                    warn!("解析桌面实时通知失败: {error}");
-                    return Ok(());
-                }
-            };
-            let kind = kind_of(
-                &notification.category_code,
-                &notification.event_source_code,
-                &notification.event_code,
-                notification.level_group_code.as_deref(),
-                notification.alarm_category,
-            );
-            let send_ms = wheel_rs::time_utils::now_ms() as u64;
-            let push = DesktopPush {
-                r#type: "desktop-notification",
-                delivery_id: notification.delivery_id,
-                event_code: notification.event_code,
-                kind,
-                level_code: notification.level_code,
-                level_value: notification.level_value,
-                title: notification.title,
-                content: notification.content,
-                ext: notification.ext,
-                business_id: notification.business_id,
-                business_trigger_ms: notification.business_trigger_ms,
-                receive_ms: notification.receive_ms,
-                send_ms,
-            };
-            let Ok(text) = serde_json::to_string(&push) else {
-                return Ok(());
-            };
-            for user_id in notification.recipients {
-                // 没有本地连接是正常情况：用户可能连在别的实例，或当前未登录。
-                if !conn::send_user(user_id, text.clone()) {
-                    debug!(user_id, "本实例没有该用户的桌面连接");
-                }
-            }
-            Ok(())
-        },
-    )
-    .await
-    .inspect_err(|_| SUBSCRIBED.store(false, Ordering::Release))?;
-    Ok(())
 }

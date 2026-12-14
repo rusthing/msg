@@ -83,7 +83,7 @@ impl AddressKind {
         match ChannelCode::from_code(channel_type)? {
             ChannelCode::Sms => Some(Self::Mobile),
             ChannelCode::Email => Some(Self::Email),
-            ChannelCode::Websocket | ChannelCode::Nats => None,
+            ChannelCode::Websocket | ChannelCode::Nats | ChannelCode::Sse => None,
         }
     }
 }

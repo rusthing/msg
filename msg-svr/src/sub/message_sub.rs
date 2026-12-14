@@ -705,17 +705,6 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
         let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels)
             .await
             .map_err(|e| NatsError::Handle(format!("展开投递目标失败: {e}")))?;
-        publish_desktop_notification(
-            msg,
-            &message_msg,
-            &title,
-            &content,
-            ext.as_deref(),
-            now_ms,
-            None,
-            &expanded,
-        )
-        .await;
         publish_best_effort(
             msg,
             &message_msg,
@@ -1538,52 +1527,6 @@ fn build_task(
         // 短信 / 邮件要的号码或邮箱，展开时已解析好；大屏、定位卡为 None
         address: route.address.clone(),
     }
-}
-
-/// 将本次展开中的具体用户去重后发给桌面通道。
-///
-/// 只处理 `user` 类别；role/org 已由目标展开器转换成用户。非用户目标（大屏、
-/// 定位卡等）绝不进入个人通知。是否配置短信/邮件等业务渠道不影响桌面提醒。
-async fn publish_desktop_notification(
-    msg: &MessageCache,
-    message_msg: &MessageMsg,
-    title: &str,
-    content: &str,
-    ext: Option<&str>,
-    receive_ms: u64,
-    delivery_id: Option<u64>,
-    expanded: &ExpandOutcome,
-) {
-    let mut recipients = expanded
-        .targets
-        .iter()
-        .filter(|target| target.category_code == "user")
-        .filter_map(|target| target.target_id.parse::<u64>().ok())
-        .collect::<Vec<_>>();
-    recipients.sort_unstable();
-    recipients.dedup();
-    if recipients.is_empty() {
-        return;
-    }
-
-    wkr::desktop::publish(&wkr::desktop::DesktopNotification {
-        recipients,
-        delivery_id,
-        event_code: msg.event_code.clone(),
-        category_code: msg.category.code.clone(),
-        event_source_code: msg.source.code.clone(),
-        level_code: message_msg.level_code.clone(),
-        level_value: message_msg.level_value,
-        level_group_code: message_msg.level_group_code.clone(),
-        alarm_category: Some(msg.category.alarm),
-        title: title.to_string(),
-        content: content.to_string(),
-        ext: ext.map(str::to_string),
-        business_id: message_msg.business_id,
-        business_trigger_ms: message_msg.business_trigger_ms,
-        receive_ms,
-    })
-    .await;
 }
 
 /// # 非持久化消息的投递

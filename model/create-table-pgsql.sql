@@ -20,12 +20,13 @@ create table msg_channel (
    updater_id           INT8                 not null,
    update_ms            INT8                 not null,
    constraint PK_MSG_CHANNEL primary key (id),
-   constraint AK_CHANNEL_TYPE_MSG_CHANNEL unique (channel_type)
+   constraint AK_CHANNEL_TYPE_NAME_MSG_CHANNEL unique (channel_type, name)
 );
 
 comment on table msg_channel is
 '渠道
-投递的出口，由 channel_type 唯一标识：类型决定发送器与 options 的结构，同时是投递主题末段
+投递的出口，由 (channel_type, name) 唯一标识：类型决定发送器与 options 的结构，同时是投递主题末段
+同一类型可配多条实例（不同名称、不同 options），发送器按类型分发、配置按渠道行读取
 新增内置类型要同时改 ChannelCode、实现发送器并配一条投递队列 msg.delivery.{channel_type}';
 
 comment on column msg_channel.id is
@@ -33,8 +34,9 @@ comment on column msg_channel.id is
 
 comment on column msg_channel.channel_type is
 '渠道类型
-渠道唯一标识：决定用哪个发送器、options 按哪套结构解析与校验，也是投递主题 msg.delivery.{channel_type} 的末段
-取值见 msg-api 的 ChannelCode（websocket / nats / sms / email），一个类型一条渠道
+决定用哪个发送器、options 按哪套结构解析与校验，也是投递主题 msg.delivery.{channel_type} 的末段
+取值见 msg-api 的 ChannelCode（websocket / nats / sms / email / sse）
+同一类型可有多条渠道实例，实例间以 name 区分
 @len 1..=20';
 
 comment on column msg_channel.name is
@@ -47,9 +49,9 @@ comment on column msg_channel.options is
 
 comment on column msg_channel.payload_template is
 '载荷模板
-渲染成这个渠道真正的报文正文，为空时用发送器内置的默认结构（websocket 是 eventCode/title/content/ext/firstReceiveMs/businessTriggerMs）
+渲染成这个渠道真正的报文正文，为空时用发送器内置的默认结构（websocket 是 eventCode/title/content/ext/firstReceiveMs/businessTriggerMs；sse 是同样的数据帧，外加 id 用于断点续传）
 变量只有服务端给的这几个：{{eventCode}} {{title}} {{content}} {{ext}} {{firstReceiveMs}} {{businessTriggerMs}}，语法同消息模板（{{变量:过滤器}}，字符串用 :json）
-websocket 渠道要求渲染结果是合法 JSON，不是就告警并回退默认帧
+websocket / sse 渠道要求渲染结果是合法 JSON，不是就告警并回退默认帧
 @len 0..';
 
 comment on column msg_channel.remark is
@@ -604,13 +606,15 @@ comment on column msg_delivery_target.target_id is
 @len 0..=100';
 
 comment on column msg_delivery_target.deliver_target_status is
-'投递状态
+'投递状态（外部渠道聚合结果 + 用户已读标记）
 @enum DeliverTargetStatus default=Delivering
   0=Delivering  投递中
   1=Success     投递成功
   2=Failed      投递失败
-  3=Read        目标已读
-  4=Skipped     未展开到可投目标（0 人或全部无地址）';
+  3=Read        目标已读（用户点开，终态）
+  4=Skipped     未展开到可投目标（0 人或全部无地址）
+只表达「渠道发得怎样」和「用户读没读」，不决定收件箱是否可见：
+可见性由 user 目标的投递记录是否落库决定，短信失败不会让消息从收件箱消失';
 
 comment on column msg_delivery_target.creater_id is
 '创建者ID';

@@ -59,7 +59,7 @@
 //! - `setup_local_cache` 由 `cache_utils::setup_cache` 调用
 
 use arc_swap::ArcSwapOption;
-use msg_api::cst::{MSG_MESSAGE_REFRESH_SUBJECT, TARGET_ID_ALL};
+use msg_api::cst::{ChannelCode, MSG_MESSAGE_REFRESH_SUBJECT, TARGET_ID_ALL};
 use robotech::cache::publish_cache_refresh_signal;
 use robotech::db::get_db_conn;
 use std::collections::{HashMap, HashSet};
@@ -579,6 +579,14 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
     // 目标配了却没有任何渠道的，缓存里照样留着（投递侧报错跳过），组装完统一报一次
     let mut empty_channel_targets: Vec<(u64, String, String)> = Vec::new();
 
+    // 桌面/浏览器通道是「人」的固有通道：不需要手机号、邮箱或共享令牌，
+    // 所有 user 目标都隐式带一条。这样没有地址的用户也能落进收件箱、也能收到
+    // 实时提示；渠道被禁用时 channels_all 里没有它，这里自然是 None。
+    let sse_channel: Option<ChannelCache> = channels_all
+        .iter()
+        .find(|c| c.channel_type == ChannelCode::Sse.as_str())
+        .map(to_channel_cache);
+
     let message_targets: HashMap<u64, Vec<TargetCache>> = {
         let links: Vec<MsgMessageTargetVo> = MsgMessageTargetSvc::list_by_query_dto(
             MsgMessageTargetQueryDto::default(),
@@ -590,8 +598,14 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
         let mut map: HashMap<u64, Vec<TargetCache>> = HashMap::new();
         for link in links {
             if let Some(tc) = target_categories.get(&link.target_category_id.0) {
-                let channels =
+                let mut channels =
                     resolve_target_channels(&message_target_channels, link.id.0, &channels_by_id);
+                if tc.code == "user"
+                    && let Some(sse) = &sse_channel
+                    && !channels.iter().any(|c| c.channel_type == sse.channel_type)
+                {
+                    channels.push(sse.clone());
+                }
                 if channels.is_empty() {
                     empty_channel_targets.push((
                         link.message_id.0,
