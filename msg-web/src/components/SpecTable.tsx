@@ -2,7 +2,7 @@
  * msg 统一规范表格：kit 令牌、满高滚动、吸顶表头、序号、三态排序、
  * 列宽/显隐/密度偏好、刷新与全屏。列定义沿用 msg 元数据形状。
  */
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import { Pagination } from "@/components/ui/primitives";
 import {
@@ -80,6 +80,9 @@ export function SpecTable<T extends object>({
   const [prefs, setPrefs] = useState<TablePrefs>(() => readTablePrefs(pageKey));
   const [fullscreen, setFullscreen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const resizeRef = useRef<{ id: string; startX: number; startWidth: number; latest: number } | null>(null);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
 
   const toolColumns = useMemo<TableToolsColumn[]>(
     () =>
@@ -105,6 +108,34 @@ export function SpecTable<T extends object>({
       .sort((a, b) => (rank.get(a.id) ?? a.index) - (rank.get(b.id) ?? b.index));
   }, [columns, prefs]);
 
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const drag = resizeRef.current;
+      if (!drag) return;
+      const width = Math.min(720, Math.max(72, Math.round(drag.startWidth + event.clientX - drag.startX)));
+      drag.latest = width;
+      setPrefs(prev => ({ ...prev, widths: { ...prev.widths, [drag.id]: width } }));
+    };
+    const onUp = () => {
+      const drag = resizeRef.current;
+      if (!drag) return;
+      resizeRef.current = null;
+      writeTablePrefs(pageKey, prefsRef.current);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [pageKey]);
+
+  const beginResize = (event: ReactPointerEvent<HTMLSpanElement>, id: string, width: number) => {
+    event.preventDefault();
+    event.stopPropagation();
+    resizeRef.current = { id, startX: event.clientX, startWidth: width, latest: width };
+  };
+
   const pager = pagination || null;
   const total = pager?.total ?? dataSource.length;
 
@@ -113,7 +144,7 @@ export function SpecTable<T extends object>({
   for (const { column, id } of ordered) {
     if (column.fixed !== "left") continue;
     leftOffsets.set(id, leftOffset);
-    leftOffset += column.width ?? 160;
+    leftOffset += prefs.widths[id] ?? column.width ?? 160;
   }
   const rightOffsets = new Map<string, number>();
   let rightOffset = 0;
@@ -121,7 +152,7 @@ export function SpecTable<T extends object>({
     const item = ordered[index];
     if (!item || item.column.fixed !== "right") continue;
     rightOffsets.set(item.id, rightOffset);
-    rightOffset += item.column.width ?? 160;
+    rightOffset += prefs.widths[item.id] ?? item.column.width ?? 160;
   }
 
   useEffect(() => {
@@ -216,7 +247,7 @@ export function SpecTable<T extends object>({
                       }
                     } : undefined}
                     className={cn(
-                      "whitespace-nowrap border-b border-line bg-sunken px-3 py-2 text-[11px] font-medium text-muted",
+                      "relative whitespace-nowrap border-b border-line bg-sunken px-3 py-2 text-[11px] font-medium text-muted",
                       column.align === "right" && "text-right",
                       column.align === "center" && "text-center",
                       sortable && "cursor-pointer select-none hover:text-ink",
@@ -239,6 +270,18 @@ export function SpecTable<T extends object>({
                         </span>
                       ) : null}
                     </span>
+                    {column.key !== "actions" && column.dataIndex !== "actions" ? (
+                      <span
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`调整${typeof column.title === "string" ? column.title : id}列宽`}
+                        title="拖拽调整列宽"
+                        className="absolute inset-y-0 right-0 z-[7] w-2 cursor-col-resize touch-none"
+                        onPointerDown={(event) => beginResize(event, id, prefs.widths[id] ?? column.width ?? 160)}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      />
+                    ) : null}
                   </th>
                 );
               })}
@@ -302,14 +345,14 @@ export function SpecTable<T extends object>({
             })}
             {!loading && dataSource.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (seq ? 1 : 0) + (rowSelection ? 1 : 0)} className="px-4 py-12 text-center">
+                <td colSpan={ordered.length + (seq ? 1 : 0) + (rowSelection ? 1 : 0)} className="px-4 py-12 text-center">
                   {locale?.emptyText ?? <span className="text-[12.5px] text-muted">暂无数据</span>}
                 </td>
               </tr>
             ) : null}
             {loading && dataSource.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (seq ? 1 : 0) + (rowSelection ? 1 : 0)} className="px-4 py-12 text-center text-[12.5px] text-muted">
+                <td colSpan={ordered.length + (seq ? 1 : 0) + (rowSelection ? 1 : 0)} className="px-4 py-12 text-center text-[12.5px] text-muted">
                   正在加载…
                 </td>
               </tr>
