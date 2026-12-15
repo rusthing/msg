@@ -80,9 +80,10 @@ export function SpecTable<T extends object>({
   const [prefs, setPrefs] = useState<TablePrefs>(() => readTablePrefs(pageKey));
   const [fullscreen, setFullscreen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const resizeRef = useRef<{ id: string; startX: number; startWidth: number; latest: number } | null>(null);
+  const resizeRef = useRef<{ id: string; startX: number; startWidth: number; latest: number; pointerId: number } | null>(null);
+  const suppressSortClickRef = useRef(false);
   const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
+  if (!resizeRef.current) prefsRef.current = prefs;
 
   const toolColumns = useMemo<TableToolsColumn[]>(
     () =>
@@ -111,29 +112,40 @@ export function SpecTable<T extends object>({
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const drag = resizeRef.current;
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const width = Math.min(720, Math.max(72, Math.round(drag.startWidth + event.clientX - drag.startX)));
+      if (width === drag.latest) return;
       drag.latest = width;
-      setPrefs(prev => ({ ...prev, widths: { ...prev.widths, [drag.id]: width } }));
+      // 同步更新 ref：pointermove 与 pointerup 可能在同一事件任务内连续到达，
+      // 不能等 React render 后再从 prefsRef 取旧 widths。
+      const next = { ...prefsRef.current, widths: { ...prefsRef.current.widths, [drag.id]: width } };
+      prefsRef.current = next;
+      setPrefs(next);
     };
-    const onUp = () => {
+    const finishResize = (event: PointerEvent) => {
       const drag = resizeRef.current;
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       resizeRef.current = null;
       writeTablePrefs(pageKey, prefsRef.current);
+      // 浏览器可能在 pointerup 后把 click 派发到 th；捕获阶段吞掉这一次排序。
+      suppressSortClickRef.current = true;
+      window.setTimeout(() => { suppressSortClickRef.current = false; }, 0);
     };
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", finishResize);
+    window.addEventListener("pointercancel", finishResize);
     return () => {
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", finishResize);
+      window.removeEventListener("pointercancel", finishResize);
     };
   }, [pageKey]);
 
   const beginResize = (event: ReactPointerEvent<HTMLSpanElement>, id: string, width: number) => {
     event.preventDefault();
     event.stopPropagation();
-    resizeRef.current = { id, startX: event.clientX, startWidth: width, latest: width };
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* 合成事件/不支持指针捕获时仍使用 window 监听 */ }
+    resizeRef.current = { id, startX: event.clientX, startWidth: width, latest: width, pointerId: event.pointerId };
   };
 
   const pager = pagination || null;
@@ -216,9 +228,16 @@ export function SpecTable<T extends object>({
 
       <div ref={scrollRef} className="msg-table-scroll min-h-0 flex-1 overflow-auto rounded-lg border border-line">
         <table
-          className={cn("msg-spec-table w-full border-separate border-spacing-0 text-left", `msg-density-${prefs.density}`)}
+          className={cn("msg-spec-table w-full table-fixed border-separate border-spacing-0 text-left", `msg-density-${prefs.density}`)}
           style={{ minWidth }}
         >
+          <colgroup>
+            {rowSelection ? <col style={{ width: 48 }} /> : null}
+            {seq ? <col style={{ width: 56 }} /> : null}
+            {ordered.map(({ column, id }) => (
+              <col key={id} style={{ width: prefs.widths[id] ?? column.width }} />
+            ))}
+          </colgroup>
           <thead className="table-head">
             <tr>
               {rowSelection ? <th className="msg-sticky-left z-[6] w-12 bg-sunken px-2 py-2" style={{ left: 0 }} /> : null}
@@ -239,6 +258,12 @@ export function SpecTable<T extends object>({
                     key={id}
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : sortable ? "none" : undefined}
                     tabIndex={sortable ? 0 : undefined}
+                    onClickCapture={sortable ? (event) => {
+                      if (suppressSortClickRef.current) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    } : undefined}
                     onClick={sortable ? activateSort : undefined}
                     onKeyDown={sortable ? (event) => {
                       if (event.key === "Enter" || event.key === " ") {
@@ -256,7 +281,7 @@ export function SpecTable<T extends object>({
                     )}
                     style={{
                       width: prefs.widths[id] ?? column.width,
-                      minWidth: column.width,
+                      minWidth: prefs.widths[id] ?? column.width,
                       left: column.fixed === "left" ? leftOffsets.get(id) : undefined,
                       right: column.fixed === "right" ? rightOffsets.get(id) : undefined,
                     }}
