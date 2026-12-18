@@ -377,4 +377,5 @@
 {"m":"GET","p":"/msg/my/inbox/page","a":"authn"}
 {"m":"POST","p":"/msg/my/inbox/read-all","a":"authn"}
 {"m":"POST","p":"/msg/my/inbox/{target_id}/read","a":"authn"}
-{"m":"GET","p":"/msg/my/ws","a":"authn"}
+{"m":"GET","p":"/msg/ws","a":"public"}
+{"m":"GET","p":"/msg/my/sse","a":"authn"}
