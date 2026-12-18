@@ -46,6 +46,7 @@
   --color-guide: #3b424c;
   --color-focus: #7fa8f5;
   --color-row-hover: #2b323d;
+  --color-scrim: rgb(0 0 0 / 58%);
 
   --radius-panel: 14px;
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 60%);
