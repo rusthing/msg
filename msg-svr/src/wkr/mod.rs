@@ -32,8 +32,8 @@ pub mod channel;
 pub mod conn;
 pub(crate) mod deliver_result;
 pub mod desktop;
-mod sub;
 mod sse_handler;
+mod sub;
 mod ws_handler;
 
 use crate::config::get_msg_config;
@@ -55,9 +55,25 @@ use tracing::{error, info, warn};
 #[distributed_slice(ROUTER_SLICE)]
 static BUILD_WKR_ROUTER: fn() -> Router = build_wkr_router;
 
+/// # 声明长连接端点的路由事实
+///
+/// 这两条不在 `#[router]` 里：`/msg/ws` 的路径来自配置（`msg.ws.path`），
+/// `/msg/my/sse` 要手写 `Router` 才装得上 SSE。不声明的话，契约文档、覆盖率、
+/// `data/route.jsonl` 校验三处都看不到它们——网关按前缀照转、权限表里没有，
+/// `enforce` 一开就是 401。
+///
+/// 启动时由 [`build_wkr_router`] 调一次；门禁测试也调一次，让「测试看到的路由」
+/// 与「启动后真实的路由」是同一份。配置里改了 `ws.path` 时门禁仍按默认值判定，
+/// 那种改法本来就要重启、由 `data/route.jsonl` 人工同步。
+pub(crate) fn declare_long_conn_routes() {
+    robotech::web::declare_route("GET", &get_msg_config().ws.path);
+    robotech::web::declare_route("GET", "/msg/my/sse");
+}
+
 fn build_wkr_router() -> Router {
     let path = get_msg_config().ws.path.clone();
     info!("注册消息长连接路由: {path}、个人桌面通道 /msg/my/sse");
+    declare_long_conn_routes();
     Router::new()
         .route(&path, get(ws_handler::upgrade))
         .route("/msg/my/sse", get(sse_handler::stream))

@@ -379,3 +379,4 @@
 {"m":"POST","p":"/msg/my/inbox/{target_id}/read","a":"authn"}
 {"m":"GET","p":"/msg/ws","a":"public"}
 {"m":"GET","p":"/msg/my/sse","a":"authn"}
+{"m":"GET","p":"/msg/openapi.json","a":"authn"}
