@@ -1,3 +1,4 @@
+import type { PageQuery } from "@/lib/api-types";
 /**
  * # 消息目标（含渠道绑定）
  *
@@ -172,7 +173,7 @@ export default function MessageTargetPage() {
 
   /** 目标没有来源列：按目标关联的消息把来源条件翻译成 messageId 列表条件 */
   const fetchPage = useCallback(
-    (params: Record<string, string | number | boolean | null | undefined>) => {
+    (params: PageQuery) => {
       if (!activeSourceId) {
         return targetApi.page(params);
       }
