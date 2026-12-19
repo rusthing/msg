@@ -198,9 +198,7 @@ export function SpecTable<T extends object>({
       data-spec-table={pageKey}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
-        <span className="text-[11.5px] text-muted">
-          {loading ? "正在加载…" : `共 ${total} 条`}
-        </span>
+        <span className="text-[11.5px] text-muted">{loading ? "正在加载…" : ""}</span>
         <div className="flex items-center gap-1">
           <TableTools
             columns={toolColumns}
@@ -385,6 +383,12 @@ export function SpecTable<T extends object>({
           </tbody>
         </table>
       </div>
+
+      {!pager ? (
+        <div className="flex shrink-0 items-center border-t border-line px-3 py-2 text-[12px] text-muted">
+          <span>共 {total} 条</span>
+        </div>
+      ) : null}
 
       {pager ? (
         <Pagination
