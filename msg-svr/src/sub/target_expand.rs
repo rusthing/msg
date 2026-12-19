@@ -188,6 +188,17 @@ where
         active
     };
 
+    // ── 0.1 人员类别的动态目标标识 ──
+    //
+    // 人员类别（user / role / org）历史上只认配置里写死的 `target_id`：发布方在
+    // 登记模板时就得知道收件人是谁。可运行期才知道收件人的场景（「把待办催办发给
+    // 当前轮次的任务办理人」）拿不到固定标识，只能随消息走。所以与大屏 / 定位卡
+    // 同一口径：类别上配了 `target_keys` 时，空 `target_id` 表示「标识由消息
+    // labels 给出」，这里先摊成多条带具体标识的目标，下游各分支继续按
+    // `target_id` 处理，不必知道标识是配置给的还是消息给的。
+    let materialized = materialize_person_targets(&active_targets, labels, &mut outcome);
+    let active_targets: Vec<&TargetCache> = materialized.iter().collect();
+
     // 落人用的类别：优先借缓存里已有的 user 目标 ID，没有就用种子值
     let user_cat_id = msg
         .targets
@@ -664,6 +675,63 @@ where
     Ok(outcome)
 }
 
+/// # 人员类别的动态目标标识
+///
+/// 人员类别（user / role / org）的目标行只要写了 `target_id`，那份配置就绑死了
+/// 一个收件人；这在「登记模板时就知道发给谁」的报警场景够用，但运行期才知道收件人
+/// 的场景不行——待办催办要发给「这一轮的任务办理人」，模板登记时根本不知道是谁。
+///
+/// 所以人员类别也接受「标识由消息给」：类别上配了 `target_keys`（例如用户类别配
+/// `userIds`），目标行的 `target_id` 留空，投递时按序在消息 labels 里找第一个有值
+/// 的键，逗号分隔多个标识。展开后每条目标只带一个标识，下游 user / role / org
+/// 三个分支照旧按 `target_id` 处理。
+///
+/// 三条边界：
+/// - 写了具体 `target_id` 的目标一律不动：那是运营的明确指定，不能被消息里的标签
+///   改写，否则一个发布方就能把消息发到没配过的收件人；
+/// - 类别没配 `target_keys` 时保持原样，下游继续按「标识非法 / 不允许广播」记
+///   Skipped，历史口径不变；
+/// - 配了 `target_keys` 但 labels 里一个键都没有，记 Skipped 后丢弃这条目标：
+///   配置已经声明「标识来自消息」，消息没给就是这条投递不该发生。
+fn materialize_person_targets(
+    targets: &[&TargetCache],
+    labels: &HashMap<String, String>,
+    outcome: &mut ExpandOutcome,
+) -> Vec<TargetCache> {
+    let mut materialized = Vec::with_capacity(targets.len());
+    for target in targets {
+        let category = &target.target_category;
+        let is_person = matches!(category.code.as_str(), TC_USER | TC_ROLE | TC_ORG);
+        if !is_person || !target.target_id.trim().is_empty() {
+            materialized.push((*target).clone());
+            continue;
+        }
+        let (ids, truncated) = target_ids_of(&target.target_id, category, labels);
+        if truncated {
+            warn!(
+                category = %category.code,
+                "消息 labels 里的目标标识超过 {MAX_TARGET_IDS} 个，已截断"
+            );
+        }
+        if ids.is_empty() {
+            outcome.skipped.push(SkippedTarget {
+                category_id: category.id,
+                category_code: category.code.clone(),
+                target_id: target.target_id.clone(),
+                origin: Some(origin_of(&category.code, &target.target_id)),
+                reason: empty_target_reason(target),
+            });
+            continue;
+        }
+        for id in ids {
+            let mut item = (*target).clone();
+            item.target_id = id;
+            materialized.push(item);
+        }
+    }
+    materialized
+}
+
 /// # 非人员类别的目标标识
 ///
 /// 三级规则，从具体到泛化：
@@ -946,11 +1014,7 @@ mod tests {
             ("regionId", "9"),
         ]);
         // 定位卡-卡号：清单优先，展开成两张卡
-        let (ids, _) = target_ids_of(
-            "",
-            &category(false, Some("locatorCodes,locatorCode")),
-            &all,
-        );
+        let (ids, _) = target_ids_of("", &category(false, Some("locatorCodes,locatorCode")), &all);
         assert_eq!(ids, vec!["C001".to_string(), "C002".to_string()]);
         // 清单键没值时退回单卡键；区域 ID 不会被卡号类别取走
         let single = labels(&[
@@ -1037,5 +1101,94 @@ mod tests {
         // 禁止广播：空目标没有落地标识，交给调用方记 Skipped
         let strict = category(false, None);
         assert!(target_ids_of("", &strict, &labels(&[])).0.is_empty());
+    }
+
+    /// 人员类别（user / role / org）也能从 labels 取标识
+    ///
+    /// 待办催办要发给「这一轮的任务办理人」，模板登记时不知道是谁，只能把标识放在
+    /// 消息里；配置侧写空 target_id + 类别上配 userIds，展开成每个用户一条。
+    fn person_target(code: &str, target_id: &str, keys: Option<&str>) -> TargetCache {
+        let mut cat = category(false, keys);
+        cat.code = code.to_string();
+        TargetCache {
+            id: 7,
+            target_category: cat,
+            target_id: target_id.to_string(),
+            match_labels: String::new(),
+            condition: TargetCondition::Any,
+            channels: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn person_targets_take_ids_from_labels() {
+        let user = person_target(TC_USER, "", Some("userIds"));
+        let role = person_target(TC_ROLE, "", Some("roleIds"));
+        let all = labels(&[
+            ("subjects", "user:2,role:9"),
+            ("userIds", "2, 3"),
+            ("roleIds", "9"),
+        ]);
+        let targets = vec![&user, &role];
+        let mut outcome = ExpandOutcome::default();
+        let out = materialize_person_targets(&targets, &all, &mut outcome);
+
+        assert!(outcome.skipped.is_empty(), "取到标识不该记 Skipped");
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[0].target_id, "2");
+        assert_eq!(out[1].target_id, "3");
+        assert_eq!(out[2].target_id, "9");
+        assert_eq!(out[2].target_category.code, TC_ROLE);
+        // 展开出来的目标是复制品，原配置对象不被改写
+        assert_eq!(user.target_id, "");
+    }
+
+    /// 写了具体 target_id 的人员目标不被消息里的标签改写
+    #[test]
+    fn person_targets_keep_explicit_id() {
+        let user = person_target(TC_USER, "2", Some("userIds"));
+        let all = labels(&[("userIds", "9")]);
+        let mut outcome = ExpandOutcome::default();
+        let out = materialize_person_targets(&[&user], &all, &mut outcome);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].target_id, "2");
+        assert!(outcome.skipped.is_empty());
+    }
+
+    /// 声明了从 labels 取标识却没给值：这条目标不投，记 Skipped
+    #[test]
+    fn person_targets_without_labels_are_skipped() {
+        let user = person_target(TC_USER, "", Some("userIds"));
+        let mut outcome = ExpandOutcome::default();
+        let out = materialize_person_targets(&[&user], &labels(&[]), &mut outcome);
+        assert!(out.is_empty());
+        assert_eq!(outcome.skipped.len(), 1);
+        assert!(outcome.skipped[0].reason.contains("userIds"));
+    }
+
+    /// 没配标识键的人员目标保持原样，历史口径（非法标识 / 不允许广播）不变
+    #[test]
+    fn person_targets_without_keys_are_untouched() {
+        let user = person_target(TC_USER, "2", None);
+        let blank = person_target(TC_USER, "", None);
+        let mut outcome = ExpandOutcome::default();
+        let out = materialize_person_targets(&[&user, &blank], &labels(&[]), &mut outcome);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].target_id, "2");
+        // 空 target_id + 禁止广播：与「非人员类别」同一句跳过原因
+        assert_eq!(outcome.skipped.len(), 1);
+        assert!(outcome.skipped[0].reason.contains("不允许广播"));
+    }
+
+    /// 非人员目标不受这段逻辑影响：大屏的空 target_id 仍是广播语义
+    #[test]
+    fn non_person_targets_are_untouched() {
+        let screen = person_target("screen", "", Some("userIds"));
+        let all = labels(&[("userIds", "2")]);
+        let mut outcome = ExpandOutcome::default();
+        let out = materialize_person_targets(&[&screen], &all, &mut outcome);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].target_id, "");
+        assert!(outcome.skipped.is_empty());
     }
 }
