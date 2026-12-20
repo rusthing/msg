@@ -42,7 +42,7 @@ import {
 } from '../components/ui/compat';
 import { useConfirm, useToast } from '@/components/ui/overlay';
 import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
-import { Form, FormItem as FormField, type FormInstance, type FormRule } from '../components/form';
+import { Form, FormItem as FormField, type FormInstance, type FormRule } from '@/components/ui/form';
 import type { ColumnsType } from '../components/table-types';
 import { crudOf } from '../api/crud';
 import { apiGetPage, type QueryParams } from '../api/client';

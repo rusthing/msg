@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useToast } from '@/components/ui/overlay';
 import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
-import { Form } from '../components/form';
+import { Form } from '@/components/ui/form';
 import type { ColumnsType } from '../components/table-types';
 import {
   AutoComplete,
