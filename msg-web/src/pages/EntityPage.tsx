@@ -49,7 +49,7 @@ import { apiGetPage, type QueryParams } from '../api/client';
 import type { Row as MsgRow } from '../api/types';
 import BoolSwitch from '../components/BoolSwitch';
 import ChannelOptionsEditor from '../components/ChannelOptionsEditor';
-import JsonEditor from '../components/JsonEditor';
+import { JsonEditor } from '@/components/ui/JsonEditor';
 import JsonText from '../components/JsonText';
 import { OptionButtons } from '@/components/ui/OptionButtons';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
@@ -69,7 +69,7 @@ import {
   type SpecSort,
 } from '../components/SpecTable';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
-import { usePagedQuery } from '../hooks/usePagedQuery';
+import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
 import { useRefOptions, type RefOptions } from '../hooks/useRefOptions';
@@ -634,6 +634,9 @@ export default function EntityPage({
         ...fixedFilters,
         ...(config.defaultOrderBy ? { _orderBy: config.defaultOrderBy } : {}),
       },
+      10,
+      // 每个实体的列表各用一个 key：共用缓存会串页（同条件下 B 实体拿到 A 实体的数据）
+      `msg-entity-page:${config.path}`,
     );
 
   const { sources: eventSources } = useEventSources();

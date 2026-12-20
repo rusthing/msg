@@ -37,7 +37,7 @@ import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
-import { usePagedQuery } from '../hooks/usePagedQuery';
+import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
 import { errorMessage, formatMs, shortId } from '../utils/format';
@@ -199,7 +199,7 @@ export default function MessageTargetPage() {
     [activeSourceId, columnParams, messages],
   );
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
-    usePagedQuery<Row>(fetchPage);
+    usePagedQuery<Row>(fetchPage, {}, 10, 'msg-targets-page');
 
   /** 选项与绑定一次性拉全；目标/渠道都是配置表，量不大 */
   const loadOptions = useCallback(async () => {

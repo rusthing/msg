@@ -1,7 +1,7 @@
 /** 渠道配置图形化编辑器；未登记类型与损坏 JSON 保留原始 JSON 兜底。 */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Hint, Input, Select, Switch, Textarea } from '@/components/ui/primitives';
-import JsonEditor from './JsonEditor';
+import { JsonEditor } from '@/components/ui/JsonEditor';
 import { channelOptionSchema } from '../lib/channel-options';
 import type { ChannelOptionField } from '../lib/channel-options';
 

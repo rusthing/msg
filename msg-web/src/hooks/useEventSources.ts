@@ -8,13 +8,13 @@
 import { useMemo } from 'react';
 import { crudOf } from '../api/crud';
 import type { Row } from '../api/types';
-import { useAsync } from './useAsync';
+import { useAsync } from '@/lib/useAsync';
 
 const sourceApi = crudOf('/msg/event-source');
 
 /** # 事件来源选项 */
 export function useEventSources() {
-  const { data, loading, error, reload } = useAsync(() => sourceApi.list(), [], [] as Row[]);
+  const { data, loading, error, reload } = useAsync(() => sourceApi.list(), [], [] as Row[], 'msg-event-sources');
   const sources = useMemo(
     () =>
       [...data].sort((left, right) =>

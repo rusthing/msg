@@ -33,7 +33,7 @@ import { SpecTable } from '../components/SpecTable';
 import StatusTag from '../components/StatusTag';
 import { deliverStatusDic } from '../dic';
 import { entityOf } from '../entities';
-import { useAsync } from '../hooks/useAsync';
+import { useAsync } from '@/lib/useAsync';
 import { formatMs, orDash } from '../utils/format';
 
 /** 取某张表的记录数：只请求 1 条，用 `total` */
@@ -153,7 +153,7 @@ export default function Dashboard() {
       failedList: failedPage.list,
       deadList: deadPage.list,
     };
-  }, [], INITIAL);
+  }, [], INITIAL, 'msg-dashboard-overview');
 
   const { data, loading, error, reload } = state;
 
