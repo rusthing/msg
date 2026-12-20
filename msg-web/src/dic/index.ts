@@ -15,7 +15,7 @@
  */
 
 import type { DeliverChannelStatus, DeliverStatus, DeliverTargetStatus } from '../api/types';
-import { EMPTY } from '../utils/format';
+import { EMPTY_TEXT } from '@/lib/format';
 
 /** # 字典项 */
 export interface DicItem<V extends number = number> {
@@ -62,7 +62,7 @@ export function dicLabel<V extends number>(
   value: V | null | undefined,
 ): string {
   if (value === null || value === undefined) {
-    return EMPTY;
+    return EMPTY_TEXT;
   }
   return dicItem(dic, value)?.label ?? `未知(${value})`;
 }

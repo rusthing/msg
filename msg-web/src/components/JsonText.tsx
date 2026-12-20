@@ -1,4 +1,4 @@
-import { prettyJson } from "../utils/format";
+import { prettyJson } from "@/lib/format";
 
 /** 表格中的 JSON 摘要；完整格式化内容在详情抽屉查看。 */
 export default function JsonText({ value }: { value: unknown }) {

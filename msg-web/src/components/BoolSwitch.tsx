@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/primitives";
 import { useConfirm, useToast } from "@/components/ui/overlay";
-import { errorMessage } from "@/utils/format";
+import { errorMessage } from "@/lib/format";
 
 interface BoolSwitchProps {
   value: boolean;

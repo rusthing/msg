@@ -44,7 +44,7 @@ import { deadLetterApi } from '../api/deadLetter';
 import type { Row } from '../api/types';
 import { deliverChannelStatusDic, deliverStatusDic, deliverTargetStatusDic, type DicItem } from '../dic';
 import type { SpecColumnFilter } from '../components/SpecTable';
-import { durationMs, errorMessage } from '../utils/format';
+import { durationMs, errorMessage } from '@/lib/format';
 
 /** # 字段控件类型 */
 export type FieldKind =

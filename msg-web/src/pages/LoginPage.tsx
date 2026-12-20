@@ -1,26 +1,13 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { LoginShell } from "@/login/LoginShell";
-
-function safeReturnUrl(raw: string | null): string {
-  if (
-    !raw ||
-    !raw.startsWith("/") ||
-    raw.startsWith("//") ||
-    raw.includes("\\") ||
-    /[\u0000-\u001f]/.test(raw) ||
-    raw.split(/[?#]/)[0] === "/login"
-  ) {
-    return "/";
-  }
-  return raw;
-}
+import { resolveSelfLoginReturn } from "@/lib/login-return";
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const returnUrl = safeReturnUrl(params.get("returnUrl"));
+  const returnUrl = resolveSelfLoginReturn(params.get("returnUrl"));
 
   async function submit(account: string, password: string) {
     try {

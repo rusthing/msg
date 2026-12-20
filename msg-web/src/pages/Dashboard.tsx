@@ -34,7 +34,7 @@ import { DicStatusTag as StatusTag } from '@/components/ui/DicStatusTag';
 import { deliverStatusDic } from '../dic';
 import { entityOf } from '../entities';
 import { useAsync } from '@/lib/useAsync';
-import { formatMs, orDash } from '../utils/format';
+import { formatMs, orDash } from '@/lib/format';
 
 /** 取某张表的记录数：只请求 1 条，用 `total` */
 async function countOf(path: string, params: QueryParams = {}): Promise<number> {

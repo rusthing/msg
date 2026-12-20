@@ -40,7 +40,7 @@ import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
-import { errorMessage, formatMs, shortId } from '../utils/format';
+import { errorMessage, formatMs, shortId } from '@/lib/format';
 
 const targetApi = crudOf('/msg/message-target');
 const targetSearchApi = crudOf('/msg/message-target/search');

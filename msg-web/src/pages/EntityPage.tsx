@@ -73,7 +73,7 @@ import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
 import { useRefOptions, type RefOptions } from '../hooks/useRefOptions';
-import { EMPTY, datetimeLocalToMs, errorMessage, formatMs, msToDatetimeLocal, orDash, prettyJson, shortId } from '../utils/format';
+import { EMPTY_TEXT, datetimeLocalToMs, errorMessage, formatMs, msToDatetimeLocal, orDash, prettyJson, shortId } from '@/lib/format';
 import { validateJsonTemplate, validateJsonText, validateTemplate } from '../utils/validation';
 
 /** 表单值：日期控件给 Dayjs，其余按原样存 */
@@ -312,7 +312,7 @@ function refLabel(ref: RefOptions | undefined, value: unknown) {
     return <Tooltip title={`${code}（${id}）`}>{code}</Tooltip>;
   }
   if (!id) {
-    return <span className="msg-mono">{EMPTY}</span>;
+    return <span className="msg-mono">{EMPTY_TEXT}</span>;
   }
   return (
     <Tooltip title={id}>
@@ -336,7 +336,7 @@ function renderCell(
     case 'color': {
       const color = value === undefined || value === null ? '' : String(value);
       if (!color) {
-        return EMPTY;
+        return EMPTY_TEXT;
       }
       const valid = /^#[0-9a-fA-F]{6}$/.test(color);
       return (
@@ -356,10 +356,10 @@ function renderCell(
     case 'textarea':
     case 'template':
     case 'jsonTemplate':
-      return value ? <LongText value={String(value)} /> : EMPTY;
+      return value ? <LongText value={String(value)} /> : EMPTY_TEXT;
     case 'u64': {
       if (value === undefined || value === null || value === '') {
-        return field.emptyLabel ?? EMPTY;
+        return field.emptyLabel ?? EMPTY_TEXT;
       }
       const text = orDash(value as string);
       return (
@@ -388,15 +388,15 @@ function renderDetailValue(
 ): ReactNode {
   const value = record[field.key];
   if (field.kind === 'json' || field.kind === 'channelOptions') {
-    return value ? <pre className="msg-json-view">{prettyJson(String(value))}</pre> : EMPTY;
+    return value ? <pre className="msg-json-view">{prettyJson(String(value))}</pre> : EMPTY_TEXT;
   }
   if (field.kind === 'textarea' || field.kind === 'template' || field.kind === 'jsonTemplate') {
-    return value ? <pre className="msg-text-view">{String(value)}</pre> : EMPTY;
+    return value ? <pre className="msg-text-view">{String(value)}</pre> : EMPTY_TEXT;
   }
   if (field.kind === 'u64') {
     const text = orDash(value as string);
-    if (text === EMPTY) {
-      return EMPTY;
+    if (text === EMPTY_TEXT) {
+      return EMPTY_TEXT;
     }
     return (
       <Typography.Text className="msg-mono msg-break" copyable>
