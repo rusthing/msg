@@ -15,7 +15,6 @@ import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useToast } from '@/components/ui/overlay';
 import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
 import { Form } from '@/components/ui/form';
-import type { ColumnsType } from '../components/table-types';
 import {
   AutoComplete,
   Button,
@@ -36,7 +35,8 @@ import type { DirectoryBundle, DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
 import { ManagedPicker } from '../components/ManagedPicker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
-import { SpecTable, type SpecSort } from '../components/SpecTable';
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
+import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
@@ -170,21 +170,25 @@ export default function MessageTargetPage() {
   const [deleting, setDeleting] = useState(false);
   /** 列头三态排序：服务端 `_orderBy`，null 用默认「最近更新在前」 */
   const [sort, setSort] = useState<SpecSort | null>(null);
+  /** 表头列筛选：值只管显示，参数由 `specColumnFilterParams` 现算 */
+  const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
+  const [columnParams, setColumnParams] = useState<PageQuery>({});
 
   /** 目标没有来源列：按目标关联的消息把来源条件翻译成 messageId 列表条件 */
   const fetchPage = useCallback(
     (params: PageQuery) => {
+      const merged: PageQuery = { ...params, ...columnParams };
       if (!activeSourceId) {
-        return targetApi.page(params);
+        return targetApi.page(merged);
       }
       const ids = messages
         .filter((row) => String(row.eventSourceId) === activeSourceId)
         .map((row) => String(row.id));
       if (!ids.length) {
-        return targetSearchApi.page({ ...params, 'message_id-op': 'af' });
+        return targetSearchApi.page({ ...merged, 'message_id-op': 'af' });
       }
       const scoped: Record<string, string | number | boolean | null | undefined> = {
-        ...params,
+        ...merged,
         'message_id-op': 'il',
       };
       ids.forEach((id, index) => {
@@ -192,7 +196,7 @@ export default function MessageTargetPage() {
       });
       return targetSearchApi.page(scoped);
     },
-    [activeSourceId, messages],
+    [activeSourceId, columnParams, messages],
   );
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<Row>(fetchPage);
@@ -473,13 +477,15 @@ export default function MessageTargetPage() {
     }
   };
 
-  const columns: ColumnsType<Row> = [
+  const columns: SpecColumn<Row>[] = [
     {
       title: '消息',
       dataIndex: 'messageId',
       width: 190,
       // 身份列：左固定，横向滚动时保持可见
       fixed: 'left',
+      // 后端列名 `message_id` 是数值列，只能按等值/区间筛，不能 il
+      filter: { field: 'message_id', type: 'number' },
       render: (value: string) => (
         <Tooltip title={String(value)}>
           <span>{messageLabels.get(String(value)) ?? shortId(value)}</span>
@@ -490,12 +496,17 @@ export default function MessageTargetPage() {
       title: '目标类别',
       dataIndex: 'targetCategoryId',
       width: 150,
+      filter: {
+        field: 'target_category_id', type: 'number',
+        options: categoryOptions.map((option) => ({ value: String(option.value), label: String(option.label) })),
+      },
       render: (value: string) => <>{categoryRows.get(String(value))?.name ?? shortId(value)}</>,
     },
     {
       title: '目标标识',
       dataIndex: 'targetId',
       width: 180,
+      filter: { field: 'target_id', type: 'text', placeholder: '目标标识包含' },
       render: (value: string) =>
         value ? <Typography.Text className="msg-mono">{value}</Typography.Text> : <Tag>全部目标</Tag>,
     },
@@ -503,6 +514,7 @@ export default function MessageTargetPage() {
       title: '生效条件',
       dataIndex: 'matchLabels',
       width: 260,
+      filter: { field: 'match_labels', type: 'text', placeholder: '条件包含' },
       render: (value: string) => {
         const { rows } = parseConditions(value);
         if (!rows.length) {
@@ -666,6 +678,12 @@ export default function MessageTargetPage() {
           dataSource={data.list}
           minWidth={1370}
           onReload={reload}
+          columnFilters={columnFilters}
+          onColumnFiltersChange={(next) => {
+            setColumnFilters(next);
+            setColumnParams(specColumnFilterParams(columns, next));
+            setPageNum(1);
+          }}
           sort={sort}
           onSortChange={(next) => {
             setSort(next);
