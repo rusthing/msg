@@ -30,7 +30,7 @@ import { crudOf } from '../api/crud';
 import type { QueryParams } from '../api/client';
 import type { MsgDeadLetterVo, MsgDeliveryVo } from '../api/types';
 import { SpecTable } from '../components/SpecTable';
-import StatusTag from '../components/StatusTag';
+import { DicStatusTag as StatusTag } from '@/components/ui/DicStatusTag';
 import { deliverStatusDic } from '../dic';
 import { entityOf } from '../entities';
 import { useAsync } from '@/lib/useAsync';

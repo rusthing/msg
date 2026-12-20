@@ -53,7 +53,7 @@ import { JsonEditor } from '@/components/ui/JsonEditor';
 import JsonText from '../components/JsonText';
 import { OptionButtons } from '@/components/ui/OptionButtons';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
-import StatusTag from '../components/StatusTag';
+import { DicStatusTag as StatusTag } from '@/components/ui/DicStatusTag';
 import TemplateEditor from '@/components/ui/TemplateEditor';
 import type { DirectoryBundle } from '../api/directory';
 import type { EntitySelectOption } from '../components/EntitySelect';
