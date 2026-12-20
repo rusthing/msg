@@ -43,6 +43,7 @@ import { CHANNEL_TYPES } from '../lib/channel-options';
 import { deadLetterApi } from '../api/deadLetter';
 import type { Row } from '../api/types';
 import { deliverChannelStatusDic, deliverStatusDic, deliverTargetStatusDic, type DicItem } from '../dic';
+import type { SpecColumnFilter } from '../components/SpecTable';
 import { durationMs, errorMessage } from '../utils/format';
 
 /** # 字段控件类型 */
@@ -106,6 +107,16 @@ export interface FieldConfig {
   emptyLabel?: string;
   /** 是否作为列表上方的等值筛选条件 */
   searchable?: boolean;
+  /**
+   * 列表表头的列筛选声明。
+   *
+   * 不写就按 `kind` 推断：文本/编码 → 包含匹配，字典 → 枚举多选，布尔 → 是/否，
+   * `u64`/整数 → 数值区间，`ms` → 时间区间；外键与分类编码不默认挂（它们的分组
+   * 语义在服务端是 IN 子树，走筛选区的专门控件）。写 `false` 关掉某一列。
+   *
+   * 能对应到数据库列的过滤条件一律做成列筛选，筛选区只留跨列关键字。
+   */
+  filter?: boolean | SpecColumnFilter;
   /**
    * 字典字段的筛选控件固定用下拉，不走「少量选项渲染成按钮组」的默认规则。
    *

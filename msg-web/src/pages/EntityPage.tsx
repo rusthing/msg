@@ -60,7 +60,15 @@ import type { EntitySelectOption } from '../components/EntitySelect';
 import { ManagedPicker } from '../components/ManagedPicker';
 import type { EntityConfig, FieldConfig, RowActionContext } from '../entities';
 import { dicOptions } from '../dic';
-import { SpecTable, type SpecSort } from '../components/SpecTable';
+import {
+  SpecTable,
+  specColumnFilterParams,
+  toSnake,
+  type SpecColumn,
+  type SpecColumnFilter,
+  type SpecSort,
+} from '../components/SpecTable';
+import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '../hooks/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
@@ -73,6 +81,49 @@ type FormValues = Record<string, unknown>;
 
 /** 筛选草稿：值是输入框/下拉给的原始类型 */
 type FilterDraft = Record<string, string | number | boolean | undefined>;
+
+/**
+ * 列的默认列筛选口径。
+ *
+ * 只按「这一列的 kind 能不能翻译成一个数据库列条件」推断：外键、分类编码、
+ * 模板/JSON 这类没有稳定等值语义的列不默认挂，需要时在实体元数据上显式声明。
+ */
+function defaultColumnFilter(field: FieldConfig): boolean | SpecColumnFilter | undefined {
+  if (field.filter !== undefined) {
+    return field.filter;
+  }
+  if (field.inTable === false) {
+    return undefined;
+  }
+  switch (field.kind) {
+    case 'text':
+      return true;
+    case 'bool':
+      return { type: 'boolean', required: true };
+    case 'dic':
+      return field.dic?.length
+        ? {
+            options: field.dic.map((item) => ({ value: String(item.value), label: item.label })),
+            required: field.required,
+          }
+        : undefined;
+    case 'u64':
+      return { type: 'number', required: field.required };
+    case 'ms':
+      return { type: 'datetime', precision: 'datetime', required: true };
+    case 'select':
+      return field.options?.length
+        ? {
+            options: field.options.map((option) =>
+              typeof option === 'string' ? { value: option, label: option } : option,
+            ),
+            required: field.required,
+          }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
 
 /** 宽控件占满一行：多行文本、模板与 JSON 挤在半栏里没法编辑 */
 function isWideField(field: FieldConfig): boolean {
@@ -573,7 +624,11 @@ export default function EntityPage({
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<MsgRow>(
       (params) =>
-        config.searchEndpoint ? apiGetPage<MsgRow>(`${config.path}/search/page`, params) : api.page(params),
+        // 列表一律走 `search/page`：列筛选（`字段-op`）、排序、关键字都由服务端算，
+        // 只有实体显式声明 `searchEndpoint: false` 时才回退到等值 `/page`。
+        config.searchEndpoint === false
+          ? api.page(params)
+          : apiGetPage<MsgRow>(`${config.path}/search/page`, params),
       // 首屏也要带默认排序，否则第一页与「查询」之后的顺序不一致
       {
         ...fixedFilters,
@@ -586,6 +641,8 @@ export default function EntityPage({
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
 
   const [draft, setDraft] = useState<FilterDraft>({});
+  /** 表头列筛选：与分页、排序一起发给服务端，页面不对一页数据做本地过滤。 */
+  const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   /** 列头三态排序（服务端 `_orderBy`）：null 表示用实体的默认排序 */
   const [sort, setSort] = useState<SpecSort | null>(null);
   /** 关键字是输入框，只有它需要防抖；下拉/开关类条件仍然即改即查 */
@@ -689,11 +746,24 @@ export default function EntityPage({
   const [activeTemplateTab, setActiveTemplateTab] = useState('');
 
   /** 把草稿 + 关键字翻成 QueryDto 的查询参数；空值不传，避免变成等值条件 */
+  /**
+   * 列表列定义的最新引用：`applyFilters` 与列定义之间存在先后顺序，
+   * 用 ref 取最新一份，避免为了顺序把列定义提前。
+   */
+  const columnsRef = useRef<SpecColumn<MsgRow>[]>([]);
+
+  /**
+   * 查询参数键：`search/page` 的 Bean Searcher 只认实体列名（snake_case），
+   * 驼峰业务键发过去不报错也不生效，必须在这里统一转换。
+   */
+  const paramKey = (key: string) => (config.searchEndpoint === false ? key : toSnake(key));
+
   const applyFilters = (
     next: FilterDraft,
     nextKeyword: string,
     nextSourceId: string = activeSourceId,
     nextSort: SpecSort | null = sort,
+    nextColumnFilters: ColumnFilterValues = columnFilters,
   ) => {
     const params: QueryParams = {
       // 固定条件始终跟着查询走，重置也删不掉（主从页的子表只属于当前主记录）
@@ -704,8 +774,13 @@ export default function EntityPage({
     };
     // 来源页签是顶层条件：切换后覆盖筛选区里的同名字段，避免两个来源互相打架
     if (sourceField) {
-      params[sourceField] = nextSourceId || undefined;
+      params[paramKey(sourceField)] = nextSourceId || undefined;
     }
+    // 列筛选与分页同源：`字段-op` 由服务端翻译成条件，页面不再二次过滤当前页
+    Object.assign(
+      params,
+      specColumnFilterParams(columnsRef.current, nextColumnFilters),
+    );
     for (const field of searchFields) {
       if (field.key === sourceField) {
         continue;
@@ -714,6 +789,7 @@ export default function EntityPage({
       if (value === undefined || value === '') {
         continue;
       }
+      const key = paramKey(field.key);
       if (field.kind === 'categoryCode') {
         const categoryRows = field.ref
           ? [...(refOptions[field.ref]?.byId.values() ?? [])]
@@ -721,21 +797,21 @@ export default function EntityPage({
         const { sourceId, codes } = categorySubtreeCodes(categoryRows, String(value));
         if (codes.length) {
           // SearchParams 识别 camelCase 字段；IN 的每个值使用 field-N 槽位。
-          params[`${field.key}-op`] = 'il';
+          params[`${key}-op`] = 'il';
           codes.forEach((code, index) => {
-            params[`${field.key}-${index}`] = code;
+            params[`${key}-${index}`] = code;
           });
         } else {
-          params[`${field.key}-op`] = 'af';
+          params[`${key}-op`] = 'af';
         }
         // 全部来源视图下，不同来源可能有相同 code；补上来源条件避免跨来源误命中。
         if (sourceId && sourceField) {
-          params[sourceField] = sourceId;
+          params[paramKey(sourceField)] = sourceId;
         }
         continue;
       }
       // 原生 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
-      params[field.key] = field.kind === 'bool' ? value === 'true' || value === true : value;
+      params[key] = field.kind === 'bool' ? value === 'true' || value === true : value;
     }
     search(params);
   };
@@ -743,7 +819,8 @@ export default function EntityPage({
   const resetFilters = () => {
     setDraft({});
     setKeyword('');
-    applyFilters({}, '');
+    setColumnFilters({});
+    applyFilters({}, '', activeSourceId, sort, {});
   };
 
   /** 来源切换立即重查；分类子树属于特定来源，必须清掉，其他条件保留并回到第 1 页 */
@@ -938,10 +1015,13 @@ export default function EntityPage({
       const isTrailingSwitch =
         field.switchable && (field.key === 'enabled' || field.key === 'simEnabled');
       const center = field.kind === 'dic' || field.kind === 'bool';
+      const columnFilter = defaultColumnFilter(field);
       const column: ColumnsType<MsgRow>[number] = {
         title: field.label,
         dataIndex: field.key,
         width: field.width,
+        // 列筛选声明：控件与运算符由列类型/字典选项推断，参数随分页请求下发
+        ...(columnFilter === undefined ? {} : { filter: columnFilter }),
         // 长文本由 LongText 自己处理省略与 tooltip，避免和 Table 的 ellipsis 叠加；
         // 单行文本统一交给 Table 省略（悬停显示完整值），避免 50 字编码把列撑破
         ellipsis: field.kind === 'text',
@@ -1026,6 +1106,9 @@ export default function EntityPage({
     // 依赖里刻意不放 `api`：它按 path 记忆化，path 变了 config 也会变
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, isDesktop, refOptions, fixedKeys]);
+
+  // 列定义每次渲染都是新的，ref 指向最新一份，供 applyFilters 取字段映射
+  columnsRef.current = columns as SpecColumn<MsgRow>[];
 
   const scrollX = useMemo(
     () =>
@@ -1471,6 +1554,11 @@ export default function EntityPage({
           rowKey="id"
           loading={loading}
           columns={columns}
+          columnFilters={columnFilters}
+          onColumnFiltersChange={(next) => {
+            setColumnFilters(next);
+            applyFilters(draft, keyword, activeSourceId, sort, next);
+          }}
           dataSource={data.list}
           // 主从页的上表：单选 + 整行可点；操作列里的按钮不触发选中
           rowSelection={
