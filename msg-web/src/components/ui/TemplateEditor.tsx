@@ -8,12 +8,12 @@
  * 组件是受控的（`value` / `onChange`），可以直接放进 `Form.Item`；只处理模板
  * 类型与正文，不内置启用/禁用、允许模拟等状态开关（这类状态在外层列表操作）。
  *
- * 本文件在 alarm-web 与 msg-web 各有一份副本，修改时请同步两边；两份唯一允许
- * 不同的是下面的等宽字体类名。
+ * 全站唯一实现（kit）：以前 alarm-web 与 msg-web 各带一份，还要人工保持同步；
+ * 现在纯逻辑在 `@/lib/template-editor`，视觉与交互只有这一处。
  */
 
-import { Button, Badge } from '@/components/ui/primitives';
-import OptionButtons from './OptionButtons';
+import { Button, Badge } from "@/components/ui/primitives";
+import { OptionButtons } from "./OptionButtons";
 import { useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ChangeEvent } from 'react';
 import {
@@ -25,10 +25,11 @@ import {
   resolveTypeOptions,
   splitTemplate,
   tokenizeTemplate,
-} from '../utils/template-editor';
-import type { TemplateTokenKind, TemplateTypeOption } from '../utils/template-editor';
+} from "@/lib/template-editor";
+import type { TemplateTokenKind, TemplateTypeOption } from "@/lib/template-editor";
 
-const MONO_CLASS = 'msg-json-editor';
+/** 等宽字体走 design token（`font-mono`），不再靠各端的 `.xxx-json-editor` 类。 */
+const MONO_CLASS = "font-mono";
 const LINE_HEIGHT = 20;
 const PADDING = 8;
 
@@ -155,7 +156,7 @@ export default function TemplateEditor({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className="text-[12px] font-medium text-ink-soft">模板类型</span>
-        <OptionButtons
+        <OptionButtons<string>
           ariaLabel="模板类型"
           value={parts.engine}
           disabled={readOnly}

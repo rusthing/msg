@@ -4,9 +4,8 @@
  * 模板字符串的格式由 `robotech-template` 定义：首行可写 `@engine: <name>`，
  * 之后的全部内容交给该引擎渲染；没有首行声明时默认 `robotech`。
  *
- * 本文件在 alarm-web 与 msg-web 各有一份副本（两个前端是相互独立的 pnpm
- * 工程，没有共享包），修改时请同步两边；唯一允许不同的是组件里的等宽字体
- * 类名。这里不依赖 React，方便单独测试。
+ * 逻辑放在 kit 里，各前端不再各带一份（原生由 alarm-web / msg-web 两份副本，
+ * 每次改都要人工同步）。这里不依赖 React，方便单独测试。
  */
 
 /** 编辑器可选的模板类型（与 `robotech-template/src/engine.rs` 的内置引擎一致） */

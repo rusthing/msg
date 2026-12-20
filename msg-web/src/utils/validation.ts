@@ -14,7 +14,7 @@
  * - JSON 模板（载荷、附加内容）：在占位符按 JSON 值代入后再校验整体必须是合法 JSON。
  */
 
-import { splitTemplate } from './template-editor.ts';
+import { splitTemplate } from '@/lib/template-editor';
 
 /** 服务端已注册的过滤器，与 `robotech-template/src/filter.rs` 保持一致 */
 export const TEMPLATE_FILTERS = [

@@ -51,10 +51,10 @@ import BoolSwitch from '../components/BoolSwitch';
 import ChannelOptionsEditor from '../components/ChannelOptionsEditor';
 import JsonEditor from '../components/JsonEditor';
 import JsonText from '../components/JsonText';
-import OptionButtons from '../components/OptionButtons';
+import { OptionButtons } from '@/components/ui/OptionButtons';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import StatusTag from '../components/StatusTag';
-import TemplateEditor from '../components/TemplateEditor';
+import TemplateEditor from '@/components/ui/TemplateEditor';
 import type { DirectoryBundle } from '../api/directory';
 import type { EntitySelectOption } from '../components/EntitySelect';
 import { DirectoryPicker } from '../components/picker/directory-picker';
@@ -1172,12 +1172,13 @@ export default function EntityPage({
         return (
           <div className="msg-filter-group">
             <span className="msg-filter-label">{field.label}</span>
-            <OptionButtons
+            <OptionButtons<number>
               allowClear
               ariaLabel={field.label}
-              value={value as number | undefined}
+              value={value === undefined || value === null ? '' : Number(value)}
               options={options}
               onChange={(next) => commit({ [field.key]: next })}
+              onClear={() => commit({ [field.key]: undefined })}
             />
           </div>
         );
@@ -1249,15 +1250,16 @@ export default function EntityPage({
       return (
         <div className="msg-filter-group">
           <span className="msg-filter-label">{field.label}</span>
-          <OptionButtons
+          <OptionButtons<string>
             allowClear
             ariaLabel={field.label}
-            value={value === undefined ? undefined : String(value)}
+            value={value === undefined ? '' : String(value)}
             options={[
               { value: 'true', label: '是' },
               { value: 'false', label: '否' },
             ]}
             onChange={(next) => commit({ [field.key]: next })}
+            onClear={() => commit({ [field.key]: undefined })}
           />
         </div>
       );
@@ -1329,7 +1331,15 @@ export default function EntityPage({
           return <span>{options[0]?.label ?? '无'}</span>;
         }
         if (options.length <= 5) {
-          return <OptionButtons ariaLabel={field.label} options={options} onChange={() => undefined} />;
+          // Form.Item 会注入 value / onChange，这里的空值是「默认没选」的初值。
+          return (
+            <OptionButtons
+              ariaLabel={field.label}
+              value=""
+              options={options}
+              onChange={() => undefined}
+            />
+          );
         }
         return <Select options={options} placeholder={`请选择${field.label}`} />;
       }
