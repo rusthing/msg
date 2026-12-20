@@ -36,7 +36,7 @@ import {
   Users,
   TriangleAlert,
 } from 'lucide-react';
-import { Button } from '../components/Button';
+import { Button } from '../components/ui/compat';
 import type { ColumnsType } from '../components/table-types';
 import { deliveryApi } from '../api/delivery';
 import { CHANNEL_TYPES } from '../lib/channel-options';
