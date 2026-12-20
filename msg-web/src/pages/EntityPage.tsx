@@ -57,7 +57,7 @@ import StatusTag from '../components/StatusTag';
 import TemplateEditor from '../components/TemplateEditor';
 import type { DirectoryBundle } from '../api/directory';
 import type { EntitySelectOption } from '../components/EntitySelect';
-import { ManagedPicker } from '../components/ManagedPicker';
+import { DirectoryPicker } from '../components/picker/directory-picker';
 import type { EntityConfig, FieldConfig, RowActionContext } from '../entities';
 import { dicOptions } from '../dic';
 import {
@@ -575,7 +575,7 @@ function DependentRefPicker({ field, form, ref, value, onChange }: DependentRefP
   }, [allOptions, current, dependency, field.dependsOn, ref?.byId]);
 
   return (
-    <ManagedPicker
+    <DirectoryPicker
       bundle={refBundle(options)}
       loading={ref?.loading}
       title={`选择${field.label}`}
@@ -1194,7 +1194,7 @@ export default function EntityPage({
     if (field.kind === 'ref') {
       const ref = field.ref ? refOptions[field.ref] : undefined;
       return (
-        <ManagedPicker
+        <DirectoryPicker
           className="msg-filter-control"
           bundle={refBundle((ref?.options ?? []) as EntitySelectOption[])}
           loading={ref?.loading}
@@ -1233,7 +1233,7 @@ export default function EntityPage({
       }
       // 筛选区先选目标类别，再按类别从目录里选具体目标
       return (
-        <ManagedPicker
+        <DirectoryPicker
           className="msg-filter-control"
           bundle={filterDirectory.bundle}
           kind={filterSubjectSource}
@@ -1339,7 +1339,7 @@ export default function EntityPage({
           return <DependentRefPicker field={field} form={form} ref={ref} />;
         }
         return (
-          <ManagedPicker
+          <DirectoryPicker
             bundle={refBundle((ref?.options ?? []) as EntitySelectOption[])}
             loading={ref?.loading}
             title={`选择${field.label}`}
@@ -1381,7 +1381,7 @@ export default function EntityPage({
         }
         // 目录里选：左组织/分组树 + 右表搜索分页，与用户管理页同形态
         return (
-          <ManagedPicker
+          <DirectoryPicker
             bundle={directory.bundle}
             kind={subjectSource}
             loading={directory.loading}

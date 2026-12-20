@@ -33,7 +33,7 @@ import {
 import { crudOf } from '../api/crud';
 import type { DirectoryBundle, DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
-import { ManagedPicker } from '../components/ManagedPicker';
+import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
@@ -586,7 +586,7 @@ export default function MessageTargetPage() {
       ) : directory.error ? (
         <Input allowClear maxLength={100} placeholder="目录加载失败，请手动填写编号" />
       ) : (
-        <ManagedPicker
+        <DirectoryPicker
           bundle={directory.bundle}
           kind={subjectSource}
           loading={directory.loading}
@@ -719,7 +719,7 @@ export default function MessageTargetPage() {
       >
         <Form form={form}>
           <Form.Item name="messageId" label="消息" rules={[{ required: true, message: '请选择消息' }]}>
-            <ManagedPicker
+            <DirectoryPicker
               bundle={messageBundle}
               title="选择消息"
               placeholder="请选择消息"
