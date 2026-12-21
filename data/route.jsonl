@@ -380,3 +380,5 @@
 {"m":"GET","p":"/msg/ws","a":"public"}
 {"m":"GET","p":"/msg/my/sse","a":"authn"}
 {"m":"GET","p":"/msg/openapi.json","a":"authn"}
+{"m":"GET","p":"/msg/swagger-ui","a":"authn"}
+{"m":"GET","p":"/msg/swagger-ui/{*rest}","a":"authn"}
