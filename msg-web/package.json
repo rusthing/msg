@@ -10,9 +10,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/validation.test.ts && vitest run",
+    "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "kit:check": "node scripts/frontend-kit.mjs check",
+    "spec:lint": "node scripts/spec-lint.mjs",
     "manifest": "node scripts/export-page-components.mjs msg"
   },
   "dependencies": {
