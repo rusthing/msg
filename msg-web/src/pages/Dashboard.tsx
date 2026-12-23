@@ -23,7 +23,7 @@
 
 import { Link } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
-import { StatCard as KitStatCard } from '@/components/ui/primitives';
+import { StatCard as KitStatCard, StatCardRow } from '@/components/ui/primitives';
 import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from '../components/ui/compat';
 import type { ColumnsType } from '../components/table-types';
 import { crudOf } from '../api/crud';
@@ -253,7 +253,7 @@ export default function Dashboard() {
         />
       )}
 
-      <div className="msg-stat-grid">
+      <StatCardRow storageKey="msg-dashboard" title="消息概览" cols="sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="消息定义"
           value={error ? '--' : data.messages}
@@ -305,7 +305,7 @@ export default function Dashboard() {
           danger
           loading={loading}
         />
-      </div>
+      </StatCardRow>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={12}>
