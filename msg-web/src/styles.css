@@ -382,7 +382,6 @@
 .msg-chain { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .msg-chain-node { padding:6px 12px; border:1px solid var(--color-line); border-radius:8px; background:var(--color-sunken); font-size:12.5px; white-space:nowrap; }
 .msg-chain-arrow { color:var(--color-muted); }
-.msg-stat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px; }
 .msg-cell-with-tag { display:flex; min-width:0; align-items:center; gap:4px; }
 .msg-cell-ellipsis { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .msg-spec-table tbody tr:hover > td { background:var(--color-row-hover); }
@@ -403,7 +402,6 @@
   .msg-toolbar-filters { flex-basis:100%; flex-wrap:wrap; overflow:visible; }
   .msg-filter-item,.msg-filter-keyword { flex:1 1 180px; max-width:none; }
   .msg-toolbar-foot { width:100%; justify-content:flex-end; margin-left:0; }
-  .msg-stat-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
 }
 
 /* 外键/主体下拉：两行候选项，名称在上、工号/ID/路径在下 */
