@@ -68,6 +68,7 @@ import {
   type SpecColumnFilter,
   type SpecSort,
 } from '../components/SpecTable';
+import { orderByParam } from "../lib/table-sort";
 import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
@@ -647,7 +648,7 @@ export default function EntityPage({
   /** 表头列筛选：与分页、排序一起发给服务端，页面不对一页数据做本地过滤。 */
   const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   /** 列头三态排序（服务端 `_orderBy`）：null 表示用实体的默认排序 */
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
   /** 关键字是输入框，只有它需要防抖；下拉/开关类条件仍然即改即查 */
   const keywordTimer = useRef<number | null>(null);
   const [keyword, setKeyword] = useState('');
@@ -765,7 +766,7 @@ export default function EntityPage({
     next: FilterDraft,
     nextKeyword: string,
     nextSourceId: string = activeSourceId,
-    nextSort: SpecSort | null = sort,
+    nextSorts: SpecSort[] = sorts,
     nextColumnFilters: ColumnFilterValues = columnFilters,
   ) => {
     const params: QueryParams = {
@@ -773,7 +774,7 @@ export default function EntityPage({
       ...fixedFilters,
       _keyword: nextKeyword.trim() || undefined,
       // 排序跟着条件一起走：用户点了列头就用点的那一列，否则用实体默认排序
-      _orderBy: nextSort ? `${nextSort.field}:${nextSort.dir}` : config.defaultOrderBy,
+      _orderBy: orderByParam(nextSorts, config.defaultOrderBy ?? ""),
     };
     // 来源页签是顶层条件：切换后覆盖筛选区里的同名字段，避免两个来源互相打架
     if (sourceField) {
@@ -823,7 +824,8 @@ export default function EntityPage({
     setDraft({});
     setKeyword('');
     setColumnFilters({});
-    applyFilters({}, '', activeSourceId, sort, {});
+    setSorts([]);
+    applyFilters({}, '', activeSourceId, [], {});
   };
 
   /** 来源切换立即重查；分类子树属于特定来源，必须清掉，其他条件保留并回到第 1 页 */
@@ -1558,9 +1560,9 @@ export default function EntityPage({
       >
         <SpecTable<MsgRow>
           pageKey={`msg-${config.key}`}
-          sort={sort}
-          onSortChange={(next) => {
-            setSort(next);
+          sorts={sorts}
+          onSortsChange={(next) => {
+            setSorts(next);
             applyFilters(draft, keyword, activeSourceId, next);
           }}
           onReload={reload}
@@ -1570,7 +1572,7 @@ export default function EntityPage({
           columnFilters={columnFilters}
           onColumnFiltersChange={(next) => {
             setColumnFilters(next);
-            applyFilters(draft, keyword, activeSourceId, sort, next);
+            applyFilters(draft, keyword, activeSourceId, sorts, next);
           }}
           dataSource={data.list}
           // 主从页的上表：单选 + 整行可点；操作列里的按钮不触发选中

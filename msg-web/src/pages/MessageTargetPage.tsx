@@ -36,6 +36,7 @@ import type { Row } from '../api/types';
 import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
+import { orderByParam } from '../lib/table-sort';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
@@ -169,7 +170,7 @@ export default function MessageTargetPage() {
   const [auditError, setAuditError] = useState('');
   const [deleting, setDeleting] = useState(false);
   /** 列头三态排序：服务端 `_orderBy`，null 用默认「最近更新在前」 */
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
   /** 表头列筛选：值只管显示，参数由 `specColumnFilterParams` 现算 */
   const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   const [columnParams, setColumnParams] = useState<PageQuery>({});
@@ -322,12 +323,12 @@ export default function MessageTargetPage() {
   }));
   const channelOptions = channelBundle.entries.map((entry) => ({ value: entry.id, label: entry.label }));
 
-  const applyFilters = (next: typeof draft, nextSort = sort) => {
+  const applyFilters = (next: typeof draft, nextSorts = sorts) => {
     search({
       messageId: next.messageId || undefined,
       targetCategoryId: next.targetCategoryId || undefined,
       targetId: next.targetId?.trim() || undefined,
-      _orderBy: nextSort ? `${nextSort.field}:${nextSort.dir}` : 'update_ms:desc',
+      _orderBy: orderByParam(nextSorts, 'update_ms:desc'),
     });
   };
 
@@ -340,7 +341,7 @@ export default function MessageTargetPage() {
 
   const resetFilters = () => {
     setDraft({});
-    setSort(null);
+    setSorts([]);
     search({ _orderBy: 'update_ms:desc' });
   };
 
@@ -684,9 +685,9 @@ export default function MessageTargetPage() {
             setColumnParams(specColumnFilterParams(columns, next));
             setPageNum(1);
           }}
-          sort={sort}
-          onSortChange={(next) => {
-            setSort(next);
+          sorts={sorts}
+          onSortsChange={(next) => {
+            setSorts(next);
             applyFilters(draft, next);
           }}
           pagination={{
