@@ -227,7 +227,10 @@ export default function ChannelOptionsEditor({ value = '', onChange, channelType
         <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-2">
           {fields.map((field) => (
             <div key={field.key} className={field.kind === 'textarea' || field.kind === 'json' ? 'md:col-span-2' : undefined}>
-              <label className="mb-1 block text-[12px] font-medium text-ink-soft">{field.label}</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-soft">
+                {field.label}
+                {field.required ? <span className="ml-0.5 text-danger">*</span> : null}
+              </label>
               {renderControl(field)}
               {field.tip && field.kind !== 'json' && field.kind !== 'textarea' ? (
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{field.tip}</p>

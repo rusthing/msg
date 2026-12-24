@@ -578,7 +578,7 @@ export default function MessageTargetPage() {
     <Form.Item
       name="targetId"
       label="目标标识"
-      extra={subjectTargetKeys ? `目标标识由事件标签中的 ${subjectTargetKeys} 决定，无需填写` : undefined}
+      hint={subjectTargetKeys ? `目标标识由事件标签中的 ${subjectTargetKeys} 决定，无需填写` : undefined}
     >
       {subjectTargetKeys ? (
         <Input disabled placeholder="由事件标签决定" />
@@ -745,7 +745,7 @@ export default function MessageTargetPage() {
             {(fields, { add, remove }) => (
               <Form.Item
                 label="生效条件"
-                extra="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的「未确认」催办发应急队（timeoutKind=unconfirmed）、数据检查的某个检查项只发运维群（policyCode=dcc.check.123）、紧急级别额外抄送（alertLevelId=4）"
+                hint="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的「未确认」催办发应急队（timeoutKind=unconfirmed）、数据检查的某个检查项只发运维群（policyCode=dcc.check.123）、紧急级别额外抄送（alertLevelId=4）"
               >
                 <Space direction="vertical" size={8} style={{ width: '100%' }}>
                   {fields.map((field) => {
@@ -803,7 +803,7 @@ export default function MessageTargetPage() {
             name="channelIds"
             label="绑定渠道"
             rules={[{ required: true, type: 'array', min: 1, message: '请至少绑定一个渠道' }]}
-            extra="可多选；保存后该目标只从这些渠道投递"
+            hint="可多选；保存后该目标只从这些渠道投递"
           >
             <Select
               mode="multiple"

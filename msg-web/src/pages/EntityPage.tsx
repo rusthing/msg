@@ -278,7 +278,7 @@ function TemplateTabPane({
         rules={rules}
         // 输入过程中不校验，避免刚敲一个 `{` 就整片标红；失焦和保存时仍会校验
         validateTrigger={['onBlur']}
-        extra={field.tip}
+        hint={field.tip}
         style={{ marginBottom: 0 }}
       >
         {children}
@@ -1658,7 +1658,7 @@ export default function EntityPage({
         >
           <AntRow gutter={[16, 0]}>
             {normalFields.map((field) => (
-              <Col xs={24} sm={isWideField(field) ? 24 : 12} key={field.key}>
+              <Col span={isWideField(field) ? 24 : 12} key={field.key}>
                 <FormField
                   name={field.key}
                   label={field.label}
@@ -1673,7 +1673,7 @@ export default function EntityPage({
                       ? ['onBlur']
                       : undefined
                   }
-                  extra={field.tip}
+                  hint={field.tip}
                 >
                   {renderFormControl(field)}
                 </FormField>

@@ -40,6 +40,8 @@ export interface ChannelOptionField {
   options?: { label: string; value: string }[];
   /** 仅在选中所列短信平台时显示；缺省表示所有平台通用 */
   showFor?: string[];
+  /** 该平台下必填（与后端 provider.validate 一致，仅用于表单标注，不代替后端校验） */
+  required?: boolean;
 }
 
 export interface ChannelOptionSchema {
@@ -104,6 +106,7 @@ const SMS: ChannelOptionSchema = {
   fields: [
     {
       key: 'provider',
+      required: true,
       label: '短信平台',
       kind: 'select',
       options: SMS_PROVIDERS,
@@ -150,6 +153,7 @@ const SMS: ChannelOptionSchema = {
     // 阿里云
     {
       key: 'accessKeyId',
+      required: true,
       label: 'AccessKey ID',
       kind: 'text',
       showFor: ['aliyun'],
@@ -157,12 +161,14 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'accessKeySecret',
+      required: true,
       label: 'AccessKey Secret',
       kind: 'secret',
       showFor: ['aliyun'],
     },
     {
       key: 'signName',
+      required: true,
       label: '短信签名 SignName',
       kind: 'text',
       showFor: ['aliyun'],
@@ -170,6 +176,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'templateCode',
+      required: true,
       label: '模板编号 TemplateCode',
       kind: 'text',
       showFor: ['aliyun'],
@@ -193,6 +200,7 @@ const SMS: ChannelOptionSchema = {
     // 腾讯云
     {
       key: 'secretId',
+      required: true,
       label: 'SecretId',
       kind: 'text',
       showFor: ['tencent'],
@@ -200,12 +208,14 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'secretKey',
+      required: true,
       label: 'SecretKey',
       kind: 'secret',
       showFor: ['tencent'],
     },
     {
       key: 'sdkAppId',
+      required: true,
       label: 'SdkAppId',
       kind: 'text',
       showFor: ['tencent'],
@@ -213,6 +223,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'signName',
+      required: true,
       label: '短信签名 SignName',
       kind: 'text',
       showFor: ['tencent'],
@@ -220,6 +231,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'templateId',
+      required: true,
       label: '模板编号 TemplateId',
       kind: 'text',
       showFor: ['tencent'],
@@ -243,18 +255,21 @@ const SMS: ChannelOptionSchema = {
     // 华为云
     {
       key: 'appKey',
+      required: true,
       label: 'AppKey',
       kind: 'text',
       showFor: ['huawei'],
     },
     {
       key: 'appSecret',
+      required: true,
       label: 'AppSecret',
       kind: 'secret',
       showFor: ['huawei'],
     },
     {
       key: 'sender',
+      required: true,
       label: '通道号 sender（from）',
       kind: 'text',
       showFor: ['huawei'],
@@ -262,6 +277,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'signature',
+      required: true,
       label: '短信签名 signature',
       kind: 'text',
       showFor: ['huawei'],
@@ -269,6 +285,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'templateId',
+      required: true,
       label: '模板编号 templateId',
       kind: 'text',
       showFor: ['huawei'],
@@ -292,24 +309,28 @@ const SMS: ChannelOptionSchema = {
     // 火山引擎
     {
       key: 'accessKey',
+      required: true,
       label: 'AccessKey',
       kind: 'text',
       showFor: ['volcengine'],
     },
     {
       key: 'secretKey',
+      required: true,
       label: 'SecretKey',
       kind: 'secret',
       showFor: ['volcengine'],
     },
     {
       key: 'smsAccount',
+      required: true,
       label: '短信签名通道号 SmsAccount',
       kind: 'text',
       showFor: ['volcengine'],
     },
     {
       key: 'sign',
+      required: true,
       label: '短信签名 Sign',
       kind: 'text',
       showFor: ['volcengine'],
@@ -317,6 +338,7 @@ const SMS: ChannelOptionSchema = {
     },
     {
       key: 'templateId',
+      required: true,
       label: '模板编号 TemplateID',
       kind: 'text',
       showFor: ['volcengine'],
@@ -339,6 +361,7 @@ const SMS: ChannelOptionSchema = {
     // 云片
     {
       key: 'apikey',
+      required: true,
       label: 'APIKey',
       kind: 'secret',
       showFor: ['yunpian'],
@@ -385,6 +408,7 @@ const SMS: ChannelOptionSchema = {
     // 自定义 HTTP 网关
     {
       key: 'gatewayUrl',
+      required: true,
       label: '网关地址',
       kind: 'text',
       showFor: ['generic'],

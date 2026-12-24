@@ -433,3 +433,20 @@
   display: contents;
 }
 
+
+/* 24 栅格：compat 的 Row/Col 用 `grid grid-cols-24` + `legacy-col`（span 由
+   `--legacy-span` 决定）。compat 是各端共享的适配层，这条列跨距规则必须由端内
+   样式提供，否则弹窗表单里的每个字段都会掉进第 1 列被压成 1/24 宽。 */
+.grid-cols-24 {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+
+.legacy-col {
+  grid-column: span var(--legacy-span, 24) / span var(--legacy-span, 24);
+}
+
+@media (max-width: 1023px) {
+  .legacy-col {
+    grid-column: span 24 / span 24;
+  }
+}
