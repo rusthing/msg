@@ -55,13 +55,14 @@ impl SmsEnvelope {
             .get("provider")
             .and_then(Value::as_str)
             .ok_or("缺少 provider 字段（短信平台编码）")?;
-        let provider = SmsProvider::from_code(provider_code)
-            .ok_or_else(|| format!("未知短信平台: {provider_code}"))?;
+        let provider = SmsProvider::from_code(provider_code.trim())
+            .ok_or_else(|| format!("未知短信平台: {}", provider_code.trim()))?;
 
         let get_str = |key: &str| {
             obj.get(key)
                 .and_then(Value::as_str)
                 .unwrap_or_default()
+                .trim()
                 .to_string()
         };
         let get_u64 =
@@ -86,11 +87,16 @@ impl SmsEnvelope {
     }
 
     /// 取平台专属字符串字段，缺省返回空串
+    ///
+    /// 首尾空白一律裁掉：从云控制台复制 AK/模板编号/签名时很容易带上前后空格，
+    /// 这些值会被原样放进签名串或请求参数，平台只会回一个笼统的「签名不合法 /
+    /// 模板不存在」，排查成本远高于在入口裁掉。
     pub fn str(&self, key: &str) -> String {
         self.raw
             .get(key)
             .and_then(Value::as_str)
             .unwrap_or_default()
+            .trim()
             .to_string()
     }
 
@@ -102,5 +108,37 @@ impl SmsEnvelope {
         } else {
             Some(value)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn trims_whitespace_around_string_fields() {
+        let raw = json!({
+            "provider": " aliyun ",
+            "sign": " 【测试】 ",
+            "templateId": " SMS_512947212 ",
+            "signName": " 广西中联博远信息技术 ",
+            "templateCode": " SMS_512947212 "
+        });
+        let env = SmsEnvelope::parse(&raw.to_string()).expect("配置解析失败");
+        assert_eq!(env.provider, SmsProvider::Aliyun);
+        assert_eq!(env.sign, "【测试】");
+        assert_eq!(env.template_id, "SMS_512947212");
+        assert_eq!(env.str("signName"), "广西中联博远信息技术");
+        assert_eq!(env.str("templateCode"), "SMS_512947212");
+        assert_eq!(env.opt("templateCode").as_deref(), Some("SMS_512947212"));
+    }
+
+    #[test]
+    fn whitespace_only_field_is_none() {
+        let raw = json!({"provider": "generic", "gatewayUrl": "   "});
+        let env = SmsEnvelope::parse(&raw.to_string()).expect("配置解析失败");
+        assert_eq!(env.opt("gatewayUrl"), None);
+        assert_eq!(env.str("gatewayUrl"), "");
     }
 }

@@ -218,9 +218,32 @@ fn channel_options_by_id(channel_id: u64) -> Option<String> {
 }
 
 /// 共享 HTTP 客户端（连接池复用；超时按渠道配置在请求级覆盖）
+///
+/// 必须带 TLS：阿里云、腾讯云、华为云、火山引擎、云片全部是 HTTPS 接口（只有
+/// 内网自定义网关才可能走 http）。根证书用 webpki-roots 编进二进制，与邮件渠道
+/// 一致，不依赖宿主机/容器的 CA 存储；ALPN 只声明 http/1.1，和关闭 http2 特性
+/// 的构建一致。
 fn shared_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(reqwest::Client::new)
+    CLIENT.get_or_init(|| {
+        static CRYPTO: OnceLock<()> = OnceLock::new();
+        CRYPTO.get_or_init(|| {
+            // 框架若已装过 provider，重复安装返回 Err，无害。
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        });
+
+        let mut roots = rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let mut tls = rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        tls.alpn_protocols = vec![b"http/1.1".to_vec()];
+
+        reqwest::Client::builder()
+            .use_preconfigured_tls(tls)
+            .build()
+            .expect("构建短信 HTTP 客户端失败")
+    })
 }
 
 /// 手机号脱敏：留前 3 后 4，中间打码

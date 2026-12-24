@@ -52,13 +52,14 @@ msg-api = { workspace = true, features = ["server"] }
 async-nats = { workspace = true }
 bytes = { workspace = true }
 futures = { workspace = true }
-# reqwest 只给短信/邮件网关用：关掉默认特性（默认 TLS 是 native-tls + 平台证书校验，
-# musl 静态交叉编译下要 vendored openssl / cmake，代价远大于收益）。内网网关走 http，
-# 真要接 https 时再按需加 rustls-no-provider 并自行装 crypto provider。
+# reqwest 给短信网关用：关掉默认特性（默认 TLS 走 rustls-platform-verifier 读宿主机
+# CA 存储，musl 静态产物跑在精简容器里常没有 CA 文件）。这里开 rustls-no-provider
+# 拿到 __rustls 连接器能力，TLS 根证书在代码里用 webpki-roots 预配置（与邮件渠道同源），
+# 不依赖宿主机的证书目录；crypto provider 由 rustls 的 aws-lc-rs 特性提供。
 # 不写 workspace = true：workspace 里 reqwest 开了默认特性，子 crate 无法用
 # default-features = false 覆盖；这里按版本直接声明，`cargo build -p msg-svr`
 # 的构建单元里不含 msg-api-client，不会发生特性统一。
-reqwest = { version = "0.13.5", default-features = false }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
 # SMTP 走 rustls：465 隐式 TLS 与 587 STARTTLS 都要支持。webpki-roots 把根证书编进
 # 二进制，避免 musl 静态产物在不同宿主机上找不到 CA 文件。
 rustls = "0.23"
