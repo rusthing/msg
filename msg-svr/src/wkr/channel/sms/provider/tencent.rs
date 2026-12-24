@@ -51,8 +51,8 @@ impl SmsProvider for Tencent {
             region
         };
 
-        let params_json = common::template_params(&env.template_param, task)
-            .map_err(SmsBuildError)?;
+        let params_json =
+            common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
         let params = common::ordered_params(&params_json);
         let session_context = env.str("sessionContext");
 
@@ -71,7 +71,8 @@ impl SmsProvider for Tencent {
         let timestamp = Utc::now().timestamp();
         let date = Utc::now().format("%Y-%m-%d").to_string();
 
-        let canonical_headers = format!("content-type:application/json; charset=utf-8\nhost:{HOST}\n");
+        let canonical_headers =
+            format!("content-type:application/json; charset=utf-8\nhost:{HOST}\n");
         let signed_headers = "content-type;host";
         let canonical_request = format!(
             "POST\n/\n\n{canonical_headers}\n{signed_headers}\n{}",
@@ -101,7 +102,10 @@ impl SmsProvider for Tencent {
                 ("X-TC-Version".to_string(), "2021-01-11".to_string()),
                 ("X-TC-Region".to_string(), region),
                 ("X-TC-Timestamp".to_string(), timestamp.to_string()),
-                ("Content-Type".to_string(), "application/json; charset=utf-8".to_string()),
+                (
+                    "Content-Type".to_string(),
+                    "application/json; charset=utf-8".to_string(),
+                ),
             ],
             body,
             content_type: "application/json; charset=utf-8".to_string(),
@@ -130,8 +134,14 @@ impl SmsProvider for Tencent {
 
         // 网关层错误（鉴权 / 参数）：Response.Error
         if let Some(error) = response.get("Error") {
-            let code = error.get("Code").and_then(Value::as_str).unwrap_or_default();
-            let message = error.get("Message").and_then(Value::as_str).unwrap_or_default();
+            let code = error
+                .get("Code")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let message = error
+                .get("Message")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             return ProviderOutcome::failure(
                 classify(code),
                 Some(code.to_string()),
@@ -156,9 +166,18 @@ impl SmsProvider for Tencent {
             );
         };
 
-        let code = first.get("Code").and_then(Value::as_str).unwrap_or_default();
-        let message = first.get("Message").and_then(Value::as_str).unwrap_or_default();
-        let serial_no = first.get("SerialNo").and_then(Value::as_str).map(str::to_string);
+        let code = first
+            .get("Code")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let message = first
+            .get("Message")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let serial_no = first
+            .get("SerialNo")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let request_id = response
             .get("RequestId")
             .and_then(Value::as_str)
@@ -168,7 +187,11 @@ impl SmsProvider for Tencent {
             return ProviderOutcome::success(
                 serial_no,
                 request_id,
-                if message.is_empty() { "已提交".to_string() } else { message.to_string() },
+                if message.is_empty() {
+                    "已提交".to_string()
+                } else {
+                    message.to_string()
+                },
             );
         }
         ProviderOutcome::failure(
@@ -195,9 +218,7 @@ fn classify(code: &str) -> FailureKind {
         {
             FailureKind::Permanent
         }
-        c if c.starts_with("AuthFailure") || c.contains("InsufficientBalance") => {
-            FailureKind::Auth
-        }
+        c if c.starts_with("AuthFailure") || c.contains("InsufficientBalance") => FailureKind::Auth,
         _ => FailureKind::Retryable,
     }
 }

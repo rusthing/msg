@@ -8,7 +8,7 @@ use crate::wkr::channel::FailureKind;
 use crate::wkr::channel::sms::common;
 use crate::wkr::channel::sms::options::SmsEnvelope;
 use crate::wkr::channel::sms::sign::percent_encode;
-use base64::engine::{general_purpose::STANDARD, Engine};
+use base64::engine::{Engine, general_purpose::STANDARD};
 use msg_api::msg::DeliveryMsg;
 use reqwest::Method;
 use serde_json::Value;
@@ -38,8 +38,8 @@ impl SmsProvider for Yunpian {
         let is_template = !tpl_id.is_empty();
 
         let (path, mut form): (String, Vec<(&str, String)>) = if is_template {
-            let params = common::template_params(&env.template_param, task)
-                .map_err(SmsBuildError)?;
+            let params =
+                common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
             let object = params.as_object().cloned().unwrap_or_default();
             let mut tpl_value = object
                 .iter()
@@ -66,7 +66,11 @@ impl SmsProvider for Yunpian {
                 ],
             )
         } else {
-            let text = format!("{}{}", env.str("sign"), common::render(task, &env.str("text")));
+            let text = format!(
+                "{}{}",
+                env.str("sign"),
+                common::render(task, &env.str("text"))
+            );
             (
                 "single_send.json".to_string(),
                 vec![
@@ -98,7 +102,10 @@ impl SmsProvider for Yunpian {
         Ok(ProviderRequest {
             method: Method::POST,
             url: format!("{endpoint}/{path}"),
-            headers: vec![("Authorization".to_string(), format!("Basic {authorization}"))],
+            headers: vec![(
+                "Authorization".to_string(),
+                format!("Basic {authorization}"),
+            )],
             body,
             content_type: "application/x-www-form-urlencoded".to_string(),
         })
@@ -132,7 +139,11 @@ impl SmsProvider for Yunpian {
 
         if code == 0 {
             return ProviderOutcome::success(sid, None, {
-                if message.is_empty() { "已提交".to_string() } else { message.to_string() }
+                if message.is_empty() {
+                    "已提交".to_string()
+                } else {
+                    message.to_string()
+                }
             });
         }
 
@@ -183,11 +194,7 @@ mod tests {
 
     #[test]
     fn bad_apikey_is_auth() {
-        let outcome = Yunpian.parse(
-            &envelope(),
-            200,
-            r#"{"code":40101,"msg":"apikey错误"}"#,
-        );
+        let outcome = Yunpian.parse(&envelope(), 200, r#"{"code":40101,"msg":"apikey错误"}"#);
         assert_eq!(outcome.kind, FailureKind::Auth);
     }
 }

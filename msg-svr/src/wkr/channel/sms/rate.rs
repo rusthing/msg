@@ -40,9 +40,10 @@ pub fn check(channel_id: u64, mobile: &str, qps: u32, daily_per_mobile: u32) -> 
         let mut guard = map.lock().unwrap();
         let now = Instant::now();
         let capacity = qps as f64;
-        let bucket = guard
-            .entry(channel_id)
-            .or_insert(ChannelBucket { last: now, tokens: capacity });
+        let bucket = guard.entry(channel_id).or_insert(ChannelBucket {
+            last: now,
+            tokens: capacity,
+        });
         let elapsed = now.duration_since(bucket.last).as_secs_f64();
         bucket.tokens = (bucket.tokens + elapsed * capacity).min(capacity);
         bucket.last = now;

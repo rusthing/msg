@@ -109,14 +109,16 @@ impl ChannelSender for EmailSender {
             return SendOutcome::Failed {
                 reason: "邮件渠道缺少收件地址（msg_delivery_channel.address 为空）".to_string(),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         };
 
         if !is_email(to) {
             return SendOutcome::Failed {
                 reason: format!("收件邮箱格式非法: {}", mask(to)),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         }
 
         let options = match channel_options(&task.event_code, &task.channel_type) {
@@ -127,7 +129,8 @@ impl ChannelSender for EmailSender {
                     return SendOutcome::Failed {
                         reason: format!("邮件渠道 options 解析失败: {e}"),
                         kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),                    };
+                        trace: super::ProviderTrace::default(),
+                    };
                 }
             },
             None => {
@@ -145,7 +148,8 @@ impl ChannelSender for EmailSender {
             return SendOutcome::Failed {
                 reason: "邮件渠道未配置 SMTP 主机（msg_channel.options.smtpHost）".to_string(),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         }
 
         let message = build_message(&options, task, to);
@@ -188,7 +192,8 @@ impl ChannelSender for EmailSender {
                 SendOutcome::Failed {
                     reason: format!("邮件发送失败: {reason}"),
                     kind: FailureKind::Retryable,
-                trace: super::ProviderTrace::default(),                }
+                    trace: super::ProviderTrace::default(),
+                }
             }
             Err(_) => {
                 error!(
@@ -199,7 +204,8 @@ impl ChannelSender for EmailSender {
                 SendOutcome::Failed {
                     reason: format!("邮件发送超时（{}ms）", options.timeout_ms),
                     kind: FailureKind::Retryable,
-                trace: super::ProviderTrace::default(),                }
+                    trace: super::ProviderTrace::default(),
+                }
             }
         }
     }

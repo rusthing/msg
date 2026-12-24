@@ -3,7 +3,7 @@
 //! 各平台签名链不一样，这里只放最底层的原语：百分号编码、HMAC、摘要。
 //! 拼接顺序（canonical request / credential scope）留在各 provider 里。
 
-use base64::engine::{general_purpose::STANDARD, Engine};
+use base64::engine::{Engine, general_purpose::STANDARD};
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
 use sha2::{Digest, Sha256};

@@ -7,9 +7,7 @@ use super::{ProviderOutcome, ProviderRequest, SmsBuildError, SmsProvider};
 use crate::wkr::channel::FailureKind;
 use crate::wkr::channel::sms::common;
 use crate::wkr::channel::sms::options::SmsEnvelope;
-use crate::wkr::channel::sms::sign::{
-    canonical_query, hmac_sha1_base64, percent_encode,
-};
+use crate::wkr::channel::sms::sign::{canonical_query, hmac_sha1_base64, percent_encode};
 use chrono::Utc;
 use msg_api::msg::DeliveryMsg;
 use reqwest::Method;
@@ -42,10 +40,7 @@ impl SmsProvider for Aliyun {
     ) -> Result<ProviderRequest, SmsBuildError> {
         let access_key_id = env.str("accessKeyId");
         let access_key_secret = env.str("accessKeySecret");
-        let endpoint = env
-            .str("endpoint")
-            .trim_end_matches('/')
-            .to_string();
+        let endpoint = env.str("endpoint").trim_end_matches('/').to_string();
         let endpoint = if endpoint.is_empty() {
             "https://dysmsapi.aliyuncs.com".to_string()
         } else {
@@ -58,8 +53,8 @@ impl SmsProvider for Aliyun {
             region_id
         };
 
-        let params_json = common::template_params(&env.template_param, task)
-            .map_err(SmsBuildError)?;
+        let params_json =
+            common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
         let template_param = if params_json.is_null() {
             "{}".to_string()
         } else {
@@ -94,7 +89,10 @@ impl SmsProvider for Aliyun {
         let signing_key = format!("{access_key_secret}&");
         let signature = hmac_sha1_base64(signing_key.as_bytes(), string_to_sign.as_bytes());
 
-        let url = format!("{endpoint}/?{canonical}&Signature={}", percent_encode(&signature));
+        let url = format!(
+            "{endpoint}/?{canonical}&Signature={}",
+            percent_encode(&signature)
+        );
         Ok(ProviderRequest {
             method: Method::GET,
             url,
@@ -122,17 +120,30 @@ impl SmsProvider for Aliyun {
             Ok(value) => value,
             Err(_) => return ProviderOutcome::success(None, None, "已提交"),
         };
-        let code = value.get("Code").and_then(Value::as_str).unwrap_or_default();
+        let code = value
+            .get("Code")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let message = value
             .get("Message")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let biz_id = value.get("BizId").and_then(Value::as_str).map(str::to_string);
-        let request_id = value.get("RequestId").and_then(Value::as_str).map(str::to_string);
+        let biz_id = value
+            .get("BizId")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let request_id = value
+            .get("RequestId")
+            .and_then(Value::as_str)
+            .map(str::to_string);
 
         if code == "OK" {
             return ProviderOutcome::success(biz_id, request_id, {
-                if message.is_empty() { "已提交".to_string() } else { message.to_string() }
+                if message.is_empty() {
+                    "已提交".to_string()
+                } else {
+                    message.to_string()
+                }
             });
         }
 
@@ -198,16 +209,15 @@ mod tests {
         );
         assert!(!outcome.ok);
         assert_eq!(outcome.kind, FailureKind::Permanent);
-        assert_eq!(outcome.error_code.as_deref(), Some("isv.MOBILE_NUMBER_ILLEGAL"));
+        assert_eq!(
+            outcome.error_code.as_deref(),
+            Some("isv.MOBILE_NUMBER_ILLEGAL")
+        );
     }
 
     #[test]
     fn limit_control_is_throttled() {
-        let outcome = Aliyun.parse(
-            &envelope(),
-            200,
-            r#"{"Code":"isv.BUSINESS_LIMIT_CONTROL"}"#,
-        );
+        let outcome = Aliyun.parse(&envelope(), 200, r#"{"Code":"isv.BUSINESS_LIMIT_CONTROL"}"#);
         assert_eq!(outcome.kind, FailureKind::Throttled);
     }
 }

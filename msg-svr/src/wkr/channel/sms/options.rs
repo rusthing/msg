@@ -64,9 +64,8 @@ impl SmsEnvelope {
                 .unwrap_or_default()
                 .to_string()
         };
-        let get_u64 = |key: &str, default: u64| {
-            obj.get(key).and_then(Value::as_u64).unwrap_or(default)
-        };
+        let get_u64 =
+            |key: &str, default: u64| obj.get(key).and_then(Value::as_u64).unwrap_or(default);
         let get_u32 = |key: &str, default: u32| {
             obj.get(key)
                 .and_then(Value::as_u64)

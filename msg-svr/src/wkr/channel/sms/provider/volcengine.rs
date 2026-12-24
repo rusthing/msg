@@ -52,8 +52,7 @@ impl SmsProvider for Volcengine {
             region
         };
 
-        let params = common::template_params(&env.template_param, task)
-            .map_err(SmsBuildError)?;
+        let params = common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
         let template_param = if params.is_null() {
             "{}".to_string()
         } else {
@@ -80,9 +79,8 @@ impl SmsProvider for Volcengine {
             ("Version".to_string(), "2020-01-01".to_string()),
         ]);
 
-        let canonical_headers = format!(
-            "content-type:application/json; charset=utf-8\nhost:{HOST}\nx-date:{x_date}\n"
-        );
+        let canonical_headers =
+            format!("content-type:application/json; charset=utf-8\nhost:{HOST}\nx-date:{x_date}\n");
         let signed_headers = "content-type;host;x-date";
         let canonical_request = format!(
             "POST\n/\n{query}\n{canonical_headers}\n{signed_headers}\n{}",
@@ -111,7 +109,10 @@ impl SmsProvider for Volcengine {
                 ("Host".to_string(), HOST.to_string()),
                 ("X-Date".to_string(), x_date),
                 ("X-Content-Sha256".to_string(), sha256_hex(body.as_bytes())),
-                ("Content-Type".to_string(), "application/json; charset=utf-8".to_string()),
+                (
+                    "Content-Type".to_string(),
+                    "application/json; charset=utf-8".to_string(),
+                ),
                 ("Authorization".to_string(), authorization),
             ],
             body,
@@ -137,12 +138,24 @@ impl SmsProvider for Volcengine {
             Ok(value) => value,
             Err(_) => return ProviderOutcome::success(None, None, "已提交"),
         };
-        let meta = value.get("ResponseMetadata").cloned().unwrap_or(Value::Null);
-        let request_id = meta.get("RequestId").and_then(Value::as_str).map(str::to_string);
+        let meta = value
+            .get("ResponseMetadata")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let request_id = meta
+            .get("RequestId")
+            .and_then(Value::as_str)
+            .map(str::to_string);
 
         if let Some(error) = meta.get("Error") {
-            let code = error.get("Code").and_then(Value::as_str).unwrap_or_default();
-            let message = error.get("Message").and_then(Value::as_str).unwrap_or_default();
+            let code = error
+                .get("Code")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let message = error
+                .get("Message")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             return ProviderOutcome::failure(
                 classify(code),
                 Some(code.to_string()),

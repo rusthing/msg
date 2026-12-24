@@ -26,12 +26,7 @@ pub fn builtins(task: &DeliveryMsg) -> HashMap<&'static str, String> {
 
 /// 渲染一段模板（labels / annotations 短信渠道用不上，留空）
 pub fn render(task: &DeliveryMsg, template: &str) -> String {
-    render_template(
-        template,
-        &builtins(task),
-        &HashMap::new(),
-        &HashMap::new(),
-    )
+    render_template(template, &builtins(task), &HashMap::new(), &HashMap::new())
 }
 
 /// 手机号归一化：去掉空格 / 横线 / 括号，保留前导 `+` 与数字

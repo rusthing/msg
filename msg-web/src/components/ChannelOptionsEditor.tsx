@@ -107,6 +107,22 @@ export default function ChannelOptionsEditor({ value = '', onChange, channelType
     onChange?.(Object.keys(draft).length === 0 ? '' : JSON.stringify(draft, null, 2));
   };
 
+  /** 切换平台：清掉上一个平台专属字段，只保留公共项与新平台字段 */
+  const writeProvider = (next: string) => {
+    if (!schema) return;
+    const allowed = new Set(
+      schema.fields
+        .filter((field) => !field.showFor || field.showFor.includes(next))
+        .map((field) => field.key),
+    );
+    const draft: Record<string, unknown> = Object.fromEntries(
+      Object.entries(obj).filter(([key]) => allowed.has(key)),
+    );
+    if (next) draft.provider = next;
+    else delete draft.provider;
+    onChange?.(Object.keys(draft).length === 0 ? '' : JSON.stringify(draft, null, 2));
+  };
+
   const renderControl = (field: ChannelOptionField) => {
     const current = obj[field.key];
     switch (field.kind) {
@@ -138,7 +154,11 @@ export default function ChannelOptionsEditor({ value = '', onChange, channelType
         return (
           <Select
             value={typeof current === 'string' ? current : ''}
-            onChange={(event) => write(field.key, event.target.value || undefined)}
+            onChange={(event) =>
+              field.key === 'provider'
+                ? writeProvider(event.target.value)
+                : write(field.key, event.target.value || undefined)
+            }
             aria-label={field.label}
           >
             <option value="">{field.placeholder ?? '默认'}</option>

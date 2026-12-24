@@ -48,8 +48,8 @@ impl SmsProvider for Huawei {
             endpoint
         };
 
-        let params_json = common::template_params(&env.template_param, task)
-            .map_err(SmsBuildError)?;
+        let params_json =
+            common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
         let params = common::ordered_params(&params_json);
         let template_paras = serde_json::to_string(&params)
             .map_err(|e| SmsBuildError(format!("模板变量序列化失败: {e}")))?;
@@ -120,7 +120,10 @@ impl SmsProvider for Huawei {
             Ok(value) => value,
             Err(_) => return ProviderOutcome::success(None, None, "已提交"),
         };
-        let code = value.get("code").and_then(Value::as_str).unwrap_or_default();
+        let code = value
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let description = value
             .get("description")
             .and_then(Value::as_str)
@@ -137,7 +140,11 @@ impl SmsProvider for Huawei {
             return ProviderOutcome::success(
                 sms_msg_id,
                 None,
-                if description.is_empty() { "已提交".to_string() } else { description.to_string() },
+                if description.is_empty() {
+                    "已提交".to_string()
+                } else {
+                    description.to_string()
+                },
             );
         }
 

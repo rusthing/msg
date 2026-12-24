@@ -82,7 +82,8 @@ impl ChannelSender for NatsSender {
                 return SendOutcome::Failed {
                     reason,
                     kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),                };
+                    trace: super::ProviderTrace::default(),
+                };
             }
         };
 
@@ -95,7 +96,8 @@ impl ChannelSender for NatsSender {
             return SendOutcome::Failed {
                 reason: "NATS 渠道未配置 subject".to_string(),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         }
 
         // 配了载荷模板就按模板渲染；渲染失败/为空时回退通用帧
@@ -137,7 +139,8 @@ async fn publish<T: Serialize + std::fmt::Debug>(
             SendOutcome::Failed {
                 reason: format!("NATS 渠道发布失败: {e}"),
                 kind: FailureKind::Retryable,
-                trace: super::ProviderTrace::default(),            }
+                trace: super::ProviderTrace::default(),
+            }
         }
     }
 }

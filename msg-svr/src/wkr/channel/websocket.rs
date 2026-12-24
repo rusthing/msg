@@ -105,10 +105,13 @@ impl ChannelSender for WebSocketSender {
         let send_ms = Utc::now().timestamp_millis() as u64;
         let text = match frame(task, send_ms) {
             Ok(text) => text,
-            Err(e) => return SendOutcome::Failed {
-                reason: format!("推送内容序列化失败: {e}"),
-                kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            },
+            Err(e) => {
+                return SendOutcome::Failed {
+                    reason: format!("推送内容序列化失败: {e}"),
+                    kind: FailureKind::Permanent,
+                    trace: super::ProviderTrace::default(),
+                };
+            }
         };
 
         // 按目标类别编码找连接：大屏连上来时上报的就是这个编码，
@@ -465,8 +468,12 @@ mod tests {
     /// 内容本身是 JSON 文本时可以原样嵌进自己的结构，大屏少解一层
     #[test]
     fn template_may_inline_rendered_content() {
-        let text = render_payload(r#"{"code":{{eventCode:json}},"data":{{content}}}"#, &task(), SEND_MS)
-            .expect("模板应渲染出合法 JSON");
+        let text = render_payload(
+            r#"{"code":{{eventCode:json}},"data":{{content}}}"#,
+            &task(),
+            SEND_MS,
+        )
+        .expect("模板应渲染出合法 JSON");
 
         let frame = parse(&text);
         assert_eq!(frame["data"]["lon"], 113.9);
@@ -483,7 +490,8 @@ mod tests {
         };
         let template = r#"{"start":{{firstTriggerMs}},"recv":{{firstReceiveMs}},"msgRecv":{{receiveMs}},"notify":{{businessTriggerMs}},"send":{{sendMs}}}"#;
 
-        let frame = parse(&render_payload(template, &with_anchors, SEND_MS).expect("应渲染出合法 JSON"));
+        let frame =
+            parse(&render_payload(template, &with_anchors, SEND_MS).expect("应渲染出合法 JSON"));
         assert_eq!(frame["start"], 1_760_999_980_000i64);
         assert_eq!(frame["recv"], 1_761_000_000_000i64);
         assert_eq!(frame["msgRecv"], with_anchors.create_ms);
@@ -501,7 +509,8 @@ mod tests {
     /// ext 缺失时渲染成 null，帧仍然合法
     #[test]
     fn template_missing_ext_renders_null() {
-        let text = render_payload(r#"{"ext":{{ext:json}}}"#, &task(), SEND_MS).expect("应渲染出合法 JSON");
+        let text =
+            render_payload(r#"{"ext":{{ext:json}}}"#, &task(), SEND_MS).expect("应渲染出合法 JSON");
         assert!(parse(&text)["ext"].is_null());
     }
 
@@ -522,7 +531,8 @@ mod tests {
             first_receive_ms: Some(1_761_000_000_000),
             ..task()
         };
-        let frame = parse(&render_payload(SEEDED, &with_ext, SEND_MS).expect("种子模板应渲染出合法 JSON"));
+        let frame =
+            parse(&render_payload(SEEDED, &with_ext, SEND_MS).expect("种子模板应渲染出合法 JSON"));
 
         assert_eq!(frame["eventCode"], "position.updated");
         // ext 是字符串：大屏要自己再解一层，与默认帧的形态一致
@@ -536,7 +546,8 @@ mod tests {
 
         // 没有 ext、没有发布方锚点的消息仍是一帧合法 JSON：可空的三个字段是 null，
         // 服务端打点的 receiveMs/sendMs 一定有值
-        let frame = parse(&render_payload(SEEDED, &task(), SEND_MS).expect("种子模板应渲染出合法 JSON"));
+        let frame =
+            parse(&render_payload(SEEDED, &task(), SEND_MS).expect("种子模板应渲染出合法 JSON"));
         assert!(frame["data"].is_null());
         assert!(frame["firstTriggerMs"].is_null());
         assert!(frame["firstReceiveMs"].is_null());

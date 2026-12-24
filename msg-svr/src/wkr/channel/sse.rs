@@ -55,22 +55,27 @@ impl ChannelSender for SseSender {
                     task.target_category_code
                 ),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         }
         let Ok(user_id) = task.target_id.parse::<u64>() else {
             return SendOutcome::Failed {
                 reason: format!("用户 ID 不是合法数字: {}", task.target_id),
                 kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),            };
+                trace: super::ProviderTrace::default(),
+            };
         };
         let push = match task.delivery_id {
             Some(delivery_id) => {
                 let db = match robotech::db::get_db_conn() {
                     Ok(db) => db,
-                    Err(e) => return SendOutcome::Failed {
-                        reason: format!("取数据库连接失败: {e}"),
-                        kind: FailureKind::Retryable,
-                trace: super::ProviderTrace::default(),                    },
+                    Err(e) => {
+                        return SendOutcome::Failed {
+                            reason: format!("取数据库连接失败: {e}"),
+                            kind: FailureKind::Retryable,
+                            trace: super::ProviderTrace::default(),
+                        };
+                    }
                 };
                 match desktop::build_push(db.as_ref(), delivery_id as i64).await {
                     Ok(Some(push)) => push,
@@ -79,17 +84,21 @@ impl ChannelSender for SseSender {
                         warn!(delivery_id, "这条投递没有可下发的桌面内容，跳过");
                         return SendOutcome::NoConnection;
                     }
-                    Err(e) => return SendOutcome::Failed {
-                        reason: format!("组装桌面帧失败: {e}"),
-                        kind: FailureKind::Retryable,
-                trace: super::ProviderTrace::default(),                    },
+                    Err(e) => {
+                        return SendOutcome::Failed {
+                            reason: format!("组装桌面帧失败: {e}"),
+                            kind: FailureKind::Retryable,
+                            trace: super::ProviderTrace::default(),
+                        };
+                    }
                 }
             }
             None if task.persisted => {
                 return SendOutcome::Failed {
                     reason: "持久化投递缺少 delivery_id".to_string(),
                     kind: FailureKind::Permanent,
-                trace: super::ProviderTrace::default(),                };
+                    trace: super::ProviderTrace::default(),
+                };
             }
             // 非持久化消息没有投递记录可查，直接用任务里的渲染结果组帧
             None => match desktop::build_push_live(task) {
