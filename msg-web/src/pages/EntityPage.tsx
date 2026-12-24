@@ -1656,7 +1656,7 @@ export default function EntityPage({
             }
           }}
         >
-          <AntRow gutter={[16, 0]}>
+          <AntRow gutter={[16, 12]}>
             {normalFields.map((field) => (
               <Col span={isWideField(field) ? 24 : 12} key={field.key}>
                 <FormField
