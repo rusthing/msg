@@ -307,20 +307,26 @@ async fn start_delivery_subscription(
                 Ok(())
             };
 
-            // JetStream 投递队列：发送失败要 NAK 回服务端，由它按 `max_deliver`
-            // 重投，超限后进死信（`dlq.{subject}`）。Core NATS 没有 ACK/NAK，
+            // JetStream 投递队列：瞬时错误 / 限流 NAK 回服务端重投，永久失败 /
+            // 鉴权失败是终态，NAK 只会白跑几次再进死信。Core NATS 没有 ACK/NAK，
             // 返回值只影响日志。
-            if transport_persisted && let SendOutcome::Failed(reason) = &outcome {
-                return Err(NatsError::Handle(format!("投递失败 [{subject}]: {reason}")));
+            if transport_persisted
+                && matches!(outcome, SendOutcome::Failed { .. })
+                && !outcome.is_final()
+            {
+                return Err(NatsError::Handle(format!(
+                    "投递失败 [{subject}]: {}",
+                    outcome.detail()
+                )));
             }
 
             // 状态回写最终失败（已重试过）：
-            // - 发送失败：NAK 让服务端重投，重发和回写一起重来；
-            // - 已送达 / 无连接：为了回写状态而重发，会让大屏看到重复消息，
-            //   不能 NAK，只告警等补偿（人工「再次投递」或后续修复）。
+            // - 非终态发送失败：NAK 让服务端重投，重发和回写一起重来；
+            // - 终态失败 / 已送达 / 无连接：为了回写状态而重发，会让终端看到重复
+            //   消息，不能 NAK，只告警等补偿（人工「再次投递」或后续修复）。
             if let Err(e) = record_result {
                 match &outcome {
-                    SendOutcome::Failed(_) => {
+                    SendOutcome::Failed { .. } if !outcome.is_final() => {
                         return Err(NatsError::Handle(format!(
                             "投递失败且状态回写失败 [{subject}]: {e}"
                         )));

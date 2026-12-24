@@ -38,7 +38,7 @@ use crate::svc::{
 };
 use crate::utils::server_now_ms;
 use crate::vo::MsgDeliveryRedeliverVo;
-use crate::wkr::channel::SendOutcome;
+use crate::wkr::channel::{FailureKind, ProviderTrace, SendOutcome};
 use crate::wkr::{deliver_result, publish_task};
 use msg_api::dic::{DeliverChannelStatus, DeliverStatus, DeliverTargetStatus};
 use msg_api::msg::DeliveryMsg;
@@ -141,7 +141,11 @@ impl MsgDeliverySvc {
                     // 「手工重投」，见 `deliver_result::record`。
                     if let Err(write_err) = deliver_result::record(
                         &task,
-                        &SendOutcome::Failed(format!("再次投递时发布任务失败: {e}")),
+                        &SendOutcome::Failed {
+                            reason: format!("再次投递时发布任务失败: {e}"),
+                            kind: FailureKind::Retryable,
+                            trace: ProviderTrace::default(),
+                        },
                         server_now_ms(),
                     )
                     .await

@@ -42,7 +42,7 @@
 //! 日志（带 subject / targetId / event_code），让持久化消息能被记录为失败；
 //! 非持久化消息按执行器语义丢弃。这里不重试、不落库。
 
-use super::{ChannelSender, SendOutcome};
+use super::{ChannelSender, FailureKind, SendOutcome};
 use crate::cache::get_message_cache;
 use crate::utils::render_template;
 use async_trait::async_trait;
@@ -79,7 +79,10 @@ impl ChannelSender for NatsSender {
                     "NATS 渠道 options 解析失败（请修正渠道配置）: event_code={}, err={reason}",
                     task.event_code
                 );
-                return SendOutcome::Failed(reason);
+                return SendOutcome::Failed {
+                    reason,
+                    kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),                };
             }
         };
 
@@ -89,7 +92,10 @@ impl ChannelSender for NatsSender {
                 "NATS 渠道未配置 subject: event_code={}, channel_type={}",
                 task.event_code, task.channel_type
             );
-            return SendOutcome::Failed("NATS 渠道未配置 subject".to_string());
+            return SendOutcome::Failed {
+                reason: "NATS 渠道未配置 subject".to_string(),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         }
 
         // 配了载荷模板就按模板渲染；渲染失败/为空时回退通用帧
@@ -119,6 +125,8 @@ async fn publish<T: Serialize + std::fmt::Debug>(
             );
             SendOutcome::Delivered {
                 address: format!("nats:{subject}"),
+                provider_ref: None,
+                trace: super::ProviderTrace::default(),
             }
         }
         Err(e) => {
@@ -126,7 +134,10 @@ async fn publish<T: Serialize + std::fmt::Debug>(
                 "NATS 渠道发布失败: subject={}, targetId={}, event_code={}, err={e}",
                 subject, task.target_id, task.event_code
             );
-            SendOutcome::Failed(format!("NATS 渠道发布失败: {e}"))
+            SendOutcome::Failed {
+                reason: format!("NATS 渠道发布失败: {e}"),
+                kind: FailureKind::Retryable,
+                trace: super::ProviderTrace::default(),            }
         }
     }
 }

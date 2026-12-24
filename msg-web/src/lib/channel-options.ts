@@ -38,6 +38,8 @@ export interface ChannelOptionField {
   max?: number;
   /** 下拉选项（`kind = select` 时必填） */
   options?: { label: string; value: string }[];
+  /** 仅在选中所列短信平台时显示；缺省表示所有平台通用 */
+  showFor?: string[];
 }
 
 export interface ChannelOptionSchema {
@@ -46,6 +48,16 @@ export interface ChannelOptionSchema {
   desc: string;
   fields: ChannelOptionField[];
 }
+
+/** 短信平台（与后端 `SmsProvider` 枚举编码一致） */
+export const SMS_PROVIDERS: { label: string; value: string }[] = [
+  { label: '阿里云', value: 'aliyun' },
+  { label: '腾讯云', value: 'tencent' },
+  { label: '华为云', value: 'huawei' },
+  { label: '火山引擎', value: 'volcengine' },
+  { label: '云片', value: 'yunpian' },
+  { label: '自定义 HTTP 网关', value: 'generic' },
+];
 
 /** 内置渠道类型（与后端 `ChannelCode` 一致） */
 export const CHANNEL_TYPES: { label: string; value: string }[] = [
@@ -88,12 +100,294 @@ const NATS: ChannelOptionSchema = {
 const SMS: ChannelOptionSchema = {
   type: 'sms',
   label: 'sms',
-  desc: '短信网关逐条发送：报文和成功判定都在这里配置，换网关不用重新发布',
+  desc: '按平台驱动逐条发送：先选短信平台，再填该平台的鉴权与模板；签名、密钥只在表单里掩码展示，落库为 options 明文',
   fields: [
+    {
+      key: 'provider',
+      label: '短信平台',
+      kind: 'select',
+      options: SMS_PROVIDERS,
+      placeholder: '选择短信平台',
+      tip: '决定走哪一套签名与报文协议；切换平台后下方表单会换成对应字段',
+    },
+
+    // 公共：模板变量与本地频控，所有平台通用
+    {
+      key: 'templateParam',
+      label: '模板变量映射',
+      kind: 'textarea',
+      rows: 3,
+      placeholder: '{"1":"{{content}}","2":"{{title}}"}',
+      tip: 'JSON 对象：键是平台模板变量编号，值用消息变量；留空表示模板不带变量',
+    },
+    {
+      key: 'timeoutMs',
+      label: '超时（毫秒）',
+      kind: 'number',
+      min: 1000,
+      max: 60000,
+      placeholder: '5000',
+    },
+    {
+      key: 'qps',
+      label: '本地 QPS 上限',
+      kind: 'number',
+      min: 0,
+      max: 1000,
+      placeholder: '0（不限）',
+      tip: '进程内令牌桶第一道缓冲；0 表示不限制，平台侧限流仍会由驱动判为限流重投',
+    },
+    {
+      key: 'dailyPerMobile',
+      label: '单号码日上限',
+      kind: 'number',
+      min: 0,
+      max: 10000,
+      placeholder: '0（不限）',
+      tip: '避免误配置把同一号码刷爆；0 表示不限制',
+    },
+
+    // 阿里云
+    {
+      key: 'accessKeyId',
+      label: 'AccessKey ID',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: 'LTAI5t…',
+    },
+    {
+      key: 'accessKeySecret',
+      label: 'AccessKey Secret',
+      kind: 'secret',
+      showFor: ['aliyun'],
+    },
+    {
+      key: 'signName',
+      label: '短信签名 SignName',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: '【XX系统】',
+    },
+    {
+      key: 'templateCode',
+      label: '模板编号 TemplateCode',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: 'SMS_123456',
+    },
+    {
+      key: 'regionId',
+      label: '地域 RegionId',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: '留空取默认',
+    },
+    {
+      key: 'outId',
+      label: '外部流水号 OutId',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: '可选，平台回执对账用',
+    },
+
+    // 腾讯云
+    {
+      key: 'secretId',
+      label: 'SecretId',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: 'AKID…',
+    },
+    {
+      key: 'secretKey',
+      label: 'SecretKey',
+      kind: 'secret',
+      showFor: ['tencent'],
+    },
+    {
+      key: 'sdkAppId',
+      label: 'SdkAppId',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: '1400xxxxxx',
+    },
+    {
+      key: 'signName',
+      label: '短信签名 SignName',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: '【XX系统】',
+    },
+    {
+      key: 'templateId',
+      label: '模板编号 TemplateId',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: '123456',
+    },
+    {
+      key: 'region',
+      label: '地域 Region',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: '可选，留空取默认',
+    },
+    {
+      key: 'sessionContext',
+      label: '会话上下文 SessionContext',
+      kind: 'text',
+      showFor: ['tencent'],
+      placeholder: '可选',
+    },
+
+    // 华为云
+    {
+      key: 'appKey',
+      label: 'AppKey',
+      kind: 'text',
+      showFor: ['huawei'],
+    },
+    {
+      key: 'appSecret',
+      label: 'AppSecret',
+      kind: 'secret',
+      showFor: ['huawei'],
+    },
+    {
+      key: 'sender',
+      label: '通道号 sender（from）',
+      kind: 'text',
+      showFor: ['huawei'],
+      placeholder: '1069xxxx',
+    },
+    {
+      key: 'signature',
+      label: '短信签名 signature',
+      kind: 'text',
+      showFor: ['huawei'],
+      placeholder: '【XX系统】',
+    },
+    {
+      key: 'templateId',
+      label: '模板编号 templateId',
+      kind: 'text',
+      showFor: ['huawei'],
+      placeholder: '123456',
+    },
+    {
+      key: 'endpoint',
+      label: '接入地址 endpoint',
+      kind: 'text',
+      showFor: ['huawei'],
+      placeholder: '可选，留空取默认地域',
+    },
+    {
+      key: 'statusCallback',
+      label: '状态回调地址',
+      kind: 'text',
+      showFor: ['huawei'],
+      placeholder: '可选',
+    },
+
+    // 火山引擎
+    {
+      key: 'accessKey',
+      label: 'AccessKey',
+      kind: 'text',
+      showFor: ['volcengine'],
+    },
+    {
+      key: 'secretKey',
+      label: 'SecretKey',
+      kind: 'secret',
+      showFor: ['volcengine'],
+    },
+    {
+      key: 'smsAccount',
+      label: '短信签名通道号 SmsAccount',
+      kind: 'text',
+      showFor: ['volcengine'],
+    },
+    {
+      key: 'sign',
+      label: '短信签名 Sign',
+      kind: 'text',
+      showFor: ['volcengine'],
+      placeholder: '【XX系统】',
+    },
+    {
+      key: 'templateId',
+      label: '模板编号 TemplateID',
+      kind: 'text',
+      showFor: ['volcengine'],
+    },
+    {
+      key: 'region',
+      label: '地域 Region',
+      kind: 'text',
+      showFor: ['volcengine'],
+      placeholder: '可选，默认 cn-north-1',
+    },
+    {
+      key: 'callbackUrl',
+      label: '回执回调地址',
+      kind: 'text',
+      showFor: ['volcengine'],
+      placeholder: '可选',
+    },
+
+    // 云片
+    {
+      key: 'apikey',
+      label: 'APIKey',
+      kind: 'secret',
+      showFor: ['yunpian'],
+    },
+    {
+      key: 'tplId',
+      label: '模板编号 tplId',
+      kind: 'text',
+      showFor: ['yunpian'],
+      placeholder: '与纯文本二选一',
+    },
+    {
+      key: 'tplValue',
+      label: '模板变量 tplValue',
+      kind: 'textarea',
+      rows: 2,
+      showFor: ['yunpian'],
+      placeholder: '#code#=1234&#name#=XX',
+      tip: '模板短信用；键值对形式，与纯文本二选一',
+    },
+    {
+      key: 'text',
+      label: '纯文本内容',
+      kind: 'textarea',
+      rows: 2,
+      showFor: ['yunpian'],
+      placeholder: '与模板编号二选一；签名自动前置',
+    },
+    {
+      key: 'notifyUrl',
+      label: '状态回调地址',
+      kind: 'text',
+      showFor: ['yunpian'],
+      placeholder: '可选',
+    },
+    {
+      key: 'endpoint',
+      label: '接入地址 endpoint',
+      kind: 'text',
+      showFor: ['yunpian'],
+      placeholder: '可选，留空取默认',
+    },
+
+    // 自定义 HTTP 网关
     {
       key: 'gatewayUrl',
       label: '网关地址',
       kind: 'text',
+      showFor: ['generic'],
       placeholder: 'http://sms-gw:8080/api/send',
       tip: '必填，留空时这条渠道的每次投递都会判失败',
     },
@@ -101,6 +395,7 @@ const SMS: ChannelOptionSchema = {
       key: 'method',
       label: 'HTTP 方法',
       kind: 'select',
+      showFor: ['generic'],
       options: [
         { label: 'POST', value: 'POST' },
         { label: 'GET', value: 'GET' },
@@ -112,6 +407,7 @@ const SMS: ChannelOptionSchema = {
       key: 'contentType',
       label: 'Content-Type',
       kind: 'text',
+      showFor: ['generic'],
       placeholder: 'application/json',
     },
     {
@@ -119,6 +415,7 @@ const SMS: ChannelOptionSchema = {
       label: '附加请求头',
       kind: 'json',
       rows: 3,
+      showFor: ['generic'],
       placeholder: '{"Authorization":"Bearer xxx"}',
       tip: 'JSON 对象，鉴权、租户标识这类头；留空表示不加',
     },
@@ -127,13 +424,15 @@ const SMS: ChannelOptionSchema = {
       label: '请求体模板',
       kind: 'textarea',
       rows: 3,
+      showFor: ['generic'],
       placeholder: '留空即 {"mobile":"…","content":"…"}',
-      tip: '变量：{{mobile}} {{content}} {{title}} {{eventCode}} {{sign}} {{appId}} {{appKey}} {{templateId}}，缺失的变量注入空串',
+      tip: '变量：{{mobile}} {{content}} {{title}} {{eventCode}} {{sign}} {{templateId}}，缺失的变量注入空串',
     },
     {
       key: 'successField',
       label: '成功判定字段',
       kind: 'text',
+      showFor: ['generic'],
       placeholder: 'code',
       tip: '响应里表示结果的字段，支持 data.status 这类点路径；留空表示只要请求成功即算成功',
     },
@@ -141,26 +440,9 @@ const SMS: ChannelOptionSchema = {
       key: 'successValue',
       label: '成功判定值',
       kind: 'text',
+      showFor: ['generic'],
       placeholder: '0',
       tip: '与响应字段做字符串比较（数字、布尔也会转成字符串）',
-    },
-    {
-      key: 'timeoutMs',
-      label: '超时（毫秒）',
-      kind: 'number',
-      min: 1000,
-      max: 60000,
-      placeholder: '5000',
-    },
-    { key: 'appId', label: '网关账号', kind: 'text', placeholder: '网关分配的账号' },
-    { key: 'appKey', label: '网关密钥', kind: 'secret', placeholder: '网关分配的密钥' },
-    { key: 'sign', label: '短信签名', kind: 'text', placeholder: '【XX系统】' },
-    {
-      key: 'templateId',
-      label: '模板编号',
-      kind: 'text',
-      placeholder: '留空表示按正文直发',
-      tip: '模板短信的模板编号，报文里用 {{templateId}} 取',
     },
   ],
 };

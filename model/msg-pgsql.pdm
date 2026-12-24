@@ -9546,6 +9546,66 @@ DAT 1790046262</a:History>
 <a:DataType>TEXT</a:DataType>
 <a:GlobalObjectID/>
 </o:Column>
+<o:Column Id="o9003">
+<a:ObjectID>ba1a162b-921d-4681-bf3e-0204eb20f79d</a:ObjectID>
+<a:Name>短信平台编码</a:Name>
+<a:Code>provider_code</a:Code>
+<a:CreationDate>1798071494</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798071494</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>短信平台编码（msg_channel.options.provider：aliyun/tencent/huawei/volcengine/yunpian/generic）；非短信渠道为空</a:Comment>
+<a:History>ORG {BA1A162B-921D-4681-BF3E-0204EB20F79D}
+DAT 1798071494</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o9004">
+<a:ObjectID>cb789961-2287-4815-8c86-92049065fb98</a:ObjectID>
+<a:Name>平台流水号</a:Name>
+<a:Code>provider_msg_id</a:Code>
+<a:CreationDate>1798071494</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798071494</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>平台流水号（阿里云 BizId / 腾讯 SerialNo / 华为 smsMsgId / 火山 MessageId）</a:Comment>
+<a:History>ORG {CB789961-2287-4815-8C86-92049065FB98}
+DAT 1798071494</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o9005">
+<a:ObjectID>105b784d-e33b-48ac-8567-0dda8c61afa0</a:ObjectID>
+<a:Name>平台错误码</a:Name>
+<a:Code>provider_error_code</a:Code>
+<a:CreationDate>1798071494</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798071494</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>平台返回的错误码（成功时为空）</a:Comment>
+<a:History>ORG {105B784D-E33B-48AC-8567-0DDA8C61AFA0}
+DAT 1798071494</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o9006">
+<a:ObjectID>63b64be3-08b8-4088-b99d-99b16a7cc6e3</a:ObjectID>
+<a:Name>平台请求ID</a:Name>
+<a:Code>provider_request_id</a:Code>
+<a:CreationDate>1798071494</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798071494</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>平台请求 ID（RequestId / 对账标识）</a:Comment>
+<a:History>ORG {63B64BE3-08B8-4088-B99D-99B16A7CC6E3}
+DAT 1798071494</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:GlobalObjectID/>
+</o:Column>
 <o:Column Id="o253">
 <a:ObjectID>6A66E11A-A34A-48B5-84B6-E9EFB3BDE3A3</a:ObjectID>
 <a:Name>创建者ID</a:Name>

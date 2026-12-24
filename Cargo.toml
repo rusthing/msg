@@ -35,6 +35,12 @@ redis = "1.7.1"
 async-nats = "0.50.0"
 bytes = "1.12.1"
 futures = "0.3.34"
+hmac = "0.12.1"
+sha1 = "0.10.7"
+sha2 = "0.10.9"
+base64 = "0.22.1"
+hex = "0.4.3"
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 
 idworker = "1.4.0"

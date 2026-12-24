@@ -38,6 +38,13 @@ utoipa = { workspace = true, features = ["axum_extras"] }
 utoipa-swagger-ui = { workspace = true, features = ["axum", "vendored"] }
 humantime = { workspace = true }
 
+hmac = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+uuid = { workspace = true }
+
 wheel-rs = { workspace = true }
 idworker = { workspace = true, features = ["utils"] }
 robotech = { workspace = true, features = ["db", "config-center", "registry-center", "macros", "redis", "nats", "local-cache"] }

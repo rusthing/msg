@@ -28,7 +28,7 @@ use crate::dto::MsgMessageQueueQueryDto;
 use crate::svc::{MsgDeliveryChannelSvc, MsgDeliverySvc, MsgDeliveryTargetSvc, MsgMessageQueueSvc};
 use crate::utils::{render_template, server_now_ms};
 use crate::vo::MsgMessageQueueVo;
-use crate::wkr::{self, channel::SendOutcome, deliver_result};
+use crate::wkr::{self, channel::{FailureKind, ProviderTrace, SendOutcome}, deliver_result};
 use arc_swap::ArcSwapOption;
 use idworker::next_id;
 use msg_api::cst::{MSG_MESSAGE_NORMAL_TOPIC, MSG_MESSAGE_QUEUE_REFRESH_SUBJECT};
@@ -960,7 +960,11 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
             // 这是最接近的事实。
             if let Err(write_err) = deliver_result::record(
                 &task,
-                &SendOutcome::Failed(format!("发布投递任务失败: {e}")),
+                &SendOutcome::Failed {
+                    reason: format!("发布投递任务失败: {e}"),
+                    kind: FailureKind::Retryable,
+                    trace: ProviderTrace::default(),
+                },
                 chrono::Utc::now().timestamp_millis() as u64,
             )
             .await
@@ -1324,7 +1328,11 @@ async fn backfill_delivery(
             );
             if let Err(write_err) = deliver_result::record(
                 task,
-                &SendOutcome::Failed(format!("发布投递任务失败: {e}")),
+                &SendOutcome::Failed {
+                    reason: format!("发布投递任务失败: {e}"),
+                    kind: FailureKind::Retryable,
+                    trace: ProviderTrace::default(),
+                },
                 chrono::Utc::now().timestamp_millis() as u64,
             )
             .await

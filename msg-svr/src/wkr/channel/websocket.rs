@@ -78,7 +78,7 @@
 //! websocket 是 at-most-once，没有连接就没有必要重试，也不需要补投——
 //! 大屏自己刷新列表即可。
 
-use super::{ChannelSender, SendOutcome};
+use super::{ChannelSender, FailureKind, SendOutcome};
 use crate::cache::get_message_cache;
 use crate::utils::render_template;
 use crate::wkr::conn;
@@ -105,7 +105,10 @@ impl ChannelSender for WebSocketSender {
         let send_ms = Utc::now().timestamp_millis() as u64;
         let text = match frame(task, send_ms) {
             Ok(text) => text,
-            Err(e) => return SendOutcome::Failed(format!("推送内容序列化失败: {e}")),
+            Err(e) => return SendOutcome::Failed {
+                reason: format!("推送内容序列化失败: {e}"),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            },
         };
 
         // 按目标类别编码找连接：大屏连上来时上报的就是这个编码，
@@ -114,6 +117,8 @@ impl ChannelSender for WebSocketSender {
             // 地址只用于排查：这条投递落在哪个类别的连接上
             SendOutcome::Delivered {
                 address: format!("category:{}", task.target_category_code),
+                provider_ref: None,
+                trace: super::ProviderTrace::default(),
             }
         } else {
             // 「本实例没有连接」不是投递失败：屏可能连在别的实例上，

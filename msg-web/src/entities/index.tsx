@@ -991,6 +991,10 @@ const deliveryChannelLog: EntityConfig = {
     { key: 'firstReceiveMs', label: '首收时间', kind: 'ms', width: 180, inTable: false },
     { key: 'firstTriggerMs', label: '首次触发时间', kind: 'ms', width: 180, inTable: false },
     { key: 'address', label: '投递地址', kind: 'text', width: 220, maxLength: 80, searchable: true, ellipsis: true },
+    { key: 'providerCode', label: '短信平台', kind: 'text', width: 120, inTable: false, tip: 'aliyun / tencent / huawei / volcengine / yunpian / generic；非短信渠道为空' },
+    { key: 'providerMsgId', label: '平台流水号', kind: 'text', width: 180, maxLength: 64, ellipsis: true, inTable: false, tip: '阿里云 BizId / 腾讯 SerialNo / 华为 smsMsgId / 火山 MessageId' },
+    { key: 'providerErrorCode', label: '平台错误码', kind: 'text', width: 150, maxLength: 64, inTable: false, tip: '平台返回的错误码，成功时为空' },
+    { key: 'providerRequestId', label: '平台请求ID', kind: 'text', width: 180, maxLength: 64, inTable: false, tip: 'RequestId / 对账标识' },
     // 详情是自由文本（「发送成功」/异常原因/渠道原始响应），不是 JSON：
     // 用 json 控件会让编辑这条日志时因存量纯文本过不了 JSON 校验而无法保存
     { key: 'detail', label: '投递详情', kind: 'textarea', rows: 6, inTable: false, tip: '失败原因，或渠道返回的原始内容' },

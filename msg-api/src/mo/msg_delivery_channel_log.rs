@@ -19,6 +19,14 @@ pub struct Model {
     pub address: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub detail: Option<String>,
+    /// 短信平台编码（`msg_channel.options.provider`）；非短信渠道为空
+    pub provider_code: Option<String>,
+    /// 平台流水号（阿里云 BizId / 腾讯 SerialNo / 华为 smsMsgId / 火山 MessageId）
+    pub provider_msg_id: Option<String>,
+    /// 平台返回的错误码（成功时为空）
+    pub provider_error_code: Option<String>,
+    /// 平台请求 ID（RequestId / 对账标识）
+    pub provider_request_id: Option<String>,
     pub creater_id: i64,
     pub create_ms: i64,
     pub updater_id: i64,

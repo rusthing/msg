@@ -1,7 +1,9 @@
 use crate::dao::MsgDeliveryQueueDao;
-use msg_api::cst::MSG_DELIVERY_TOPIC_PREFIX;
+use crate::wkr::channel::sms::{provider_for, SmsEnvelope};
+use msg_api::cst::{ChannelCode, MSG_DELIVERY_TOPIC_PREFIX};
 use robotech::macros::svc;
 use sea_orm::{ColumnTrait, Condition};
+use validator::ValidationError;
 
 /// 渠道
 ///
@@ -18,7 +20,7 @@ use sea_orm::{ColumnTrait, Condition};
 pub struct MsgChannelSvc;
 
 impl MsgChannelSvc {
-    /// 保存前校验载荷模板语法
+    /// 保存前校验载荷模板语法与短信渠道配置
     async fn before_add<C: ConnectionTrait>(
         add_dto: MsgChannelAddDto,
         _db: &C,
@@ -26,6 +28,10 @@ impl MsgChannelSvc {
         crate::utils::validate_template_field(
             "payload_template",
             add_dto.payload_template.as_ref().and_then(Option::as_deref),
+        )?;
+        validate_sms(
+            add_dto.channel_type.as_deref(),
+            add_dto.options.as_ref().and_then(Option::as_deref),
         )?;
         Ok(add_dto)
     }
@@ -57,6 +63,10 @@ impl MsgChannelSvc {
                 .payload_template
                 .as_ref()
                 .and_then(Option::as_deref),
+        )?;
+        validate_sms(
+            modify_dto.channel_type.as_deref(),
+            modify_dto.options.as_ref().and_then(Option::as_deref),
         )?;
 
         // 没改渠道类型就没什么可级联的
@@ -91,4 +101,25 @@ impl MsgChannelSvc {
 
         Ok(modify_dto)
     }
+}
+
+/// 短信渠道保存期校验：解析公共配置 → 取平台驱动 → 校验平台专属必填项
+///
+/// 非短信渠道直接放行；options 为空时也放行（新建未填配置的草稿由发送期报错）。
+fn validate_sms(channel_type: Option<&str>, options: Option<&str>) -> Result<(), SvcError> {
+    if channel_type != Some(ChannelCode::Sms.as_str()) {
+        return Ok(());
+    }
+    let Some(options) = options.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(());
+    };
+
+    let env = SmsEnvelope::parse(options).map_err(|reason| {
+        SvcError::Validation(ValidationError::new("短信渠道配置").with_message(reason.into()))
+    })?;
+    let provider = provider_for(env.provider);
+    provider.validate(&env).map_err(|reason| {
+        SvcError::Validation(ValidationError::new("短信渠道配置").with_message(reason.into()))
+    })?;
+    Ok(())
 }

@@ -153,6 +153,10 @@ pub async fn record_with_note(
                 business_trigger_ms: Some(U64(business_trigger_ms)),
                 deliver_channel_status: Some(status),
                 address: Some(outcome.address()),
+                provider_code: Some(outcome.trace().provider_code.clone()),
+                provider_msg_id: Some(outcome.trace().provider_msg_id.clone()),
+                provider_error_code: Some(outcome.trace().provider_error_code.clone()),
+                provider_request_id: Some(outcome.trace().provider_request_id.clone()),
                 detail: Some(Some(match note {
                     Some(note) => format!("{note}；{}", outcome.detail()),
                     None => outcome.detail().to_string(),

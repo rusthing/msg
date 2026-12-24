@@ -46,7 +46,7 @@
 //! 邮件同样不能丢：任何非预期 SMTP 码都返回 [`SendOutcome::Failed`]，由 JetStream 重投
 //! （`msg.delivery.email` 队列 `persisted = true`），重投仍失败进死信表。
 
-use super::{ChannelSender, SendOutcome};
+use super::{ChannelSender, FailureKind, SendOutcome};
 use crate::cache::get_message_cache;
 use crate::utils::render_template;
 use async_trait::async_trait;
@@ -106,13 +106,17 @@ impl ChannelSender for EmailSender {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         else {
-            return SendOutcome::Failed(
-                "邮件渠道缺少收件地址（msg_delivery_channel.address 为空）".to_string(),
-            );
+            return SendOutcome::Failed {
+                reason: "邮件渠道缺少收件地址（msg_delivery_channel.address 为空）".to_string(),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         };
 
         if !is_email(to) {
-            return SendOutcome::Failed(format!("收件邮箱格式非法: {}", mask(to)));
+            return SendOutcome::Failed {
+                reason: format!("收件邮箱格式非法: {}", mask(to)),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         }
 
         let options = match channel_options(&task.event_code, &task.channel_type) {
@@ -120,7 +124,10 @@ impl ChannelSender for EmailSender {
                 Ok(options) => options,
                 Err(e) => {
                     error!("邮件渠道 options 解析失败（请修正渠道配置）: {e}");
-                    return SendOutcome::Failed(format!("邮件渠道 options 解析失败: {e}"));
+                    return SendOutcome::Failed {
+                        reason: format!("邮件渠道 options 解析失败: {e}"),
+                        kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),                    };
                 }
             },
             None => {
@@ -135,9 +142,10 @@ impl ChannelSender for EmailSender {
         };
 
         if options.smtp_host.trim().is_empty() {
-            return SendOutcome::Failed(
-                "邮件渠道未配置 SMTP 主机（msg_channel.options.smtpHost）".to_string(),
-            );
+            return SendOutcome::Failed {
+                reason: "邮件渠道未配置 SMTP 主机（msg_channel.options.smtpHost）".to_string(),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         }
 
         let message = build_message(&options, task, to);
@@ -167,6 +175,8 @@ impl ChannelSender for EmailSender {
                 );
                 SendOutcome::Delivered {
                     address: format!("email:{to}"),
+                    provider_ref: None,
+                    trace: super::ProviderTrace::default(),
                 }
             }
             Ok(Err(reason)) => {
@@ -175,7 +185,10 @@ impl ChannelSender for EmailSender {
                     mask(to),
                     task.event_code
                 );
-                SendOutcome::Failed(format!("邮件发送失败: {reason}"))
+                SendOutcome::Failed {
+                    reason: format!("邮件发送失败: {reason}"),
+                    kind: FailureKind::Retryable,
+                trace: super::ProviderTrace::default(),                }
             }
             Err(_) => {
                 error!(
@@ -183,7 +196,10 @@ impl ChannelSender for EmailSender {
                     mask(to),
                     task.event_code
                 );
-                SendOutcome::Failed(format!("邮件发送超时（{}ms）", options.timeout_ms))
+                SendOutcome::Failed {
+                    reason: format!("邮件发送超时（{}ms）", options.timeout_ms),
+                    kind: FailureKind::Retryable,
+                trace: super::ProviderTrace::default(),                }
             }
         }
     }

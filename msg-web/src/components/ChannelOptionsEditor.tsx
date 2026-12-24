@@ -87,6 +87,13 @@ function JsonObjectField({
 export default function ChannelOptionsEditor({ value = '', onChange, channelType }: ChannelOptionsEditorProps) {
   const schema = channelOptionSchema(channelType);
   const { obj, error } = useMemo(() => parseOptions(value), [value]);
+  const currentProvider = typeof obj.provider === 'string' ? obj.provider : '';
+  const fields = useMemo(() => {
+    if (!schema) return [];
+    return schema.fields.filter(
+      (field) => !field.showFor || field.showFor.includes(currentProvider),
+    );
+  }, [schema, currentProvider]);
   const extraKeys = useMemo(() => {
     if (!schema) return [];
     const known = new Set(schema.fields.map((field) => field.key));
@@ -198,7 +205,7 @@ export default function ChannelOptionsEditor({ value = '', onChange, channelType
 
       {schema && !error && (
         <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-2">
-          {schema.fields.map((field) => (
+          {fields.map((field) => (
             <div key={field.key} className={field.kind === 'textarea' || field.kind === 'json' ? 'md:col-span-2' : undefined}>
               <label className="mb-1 block text-[12px] font-medium text-ink-soft">{field.label}</label>
               {renderControl(field)}

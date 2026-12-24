@@ -24,4 +24,12 @@ pub struct MsgDeliveryChannelLogDto {
     /// 投递详情
     /// @len 0..
     pub detail: Option<String>,
+    /// 短信平台编码（aliyun / tencent / huawei / volcengine / yunpian / generic）；非短信渠道为空
+    pub provider_code: Option<String>,
+    /// 平台流水号（阿里云 BizId / 腾讯 SerialNo / 华为 smsMsgId / 火山 MessageId）
+    pub provider_msg_id: Option<String>,
+    /// 平台返回的错误码（成功时为空）
+    pub provider_error_code: Option<String>,
+    /// 平台请求 ID（RequestId / 对账标识）
+    pub provider_request_id: Option<String>,
 }

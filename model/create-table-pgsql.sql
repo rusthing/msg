@@ -418,6 +418,10 @@ create table msg_delivery_channel_log (
    deliver_channel_status INT2                 not null default 0,
    address              VARCHAR(80)          null,
    detail               TEXT                 null,
+   provider_code        VARCHAR(20)          null,
+   provider_msg_id      VARCHAR(64)          null,
+   provider_error_code  VARCHAR(64)          null,
+   provider_request_id  VARCHAR(64)          null,
    creater_id           INT8                 not null,
    create_ms            INT8                 not null,
    updater_id           INT8                 not null,
@@ -475,6 +479,18 @@ comment on column msg_delivery_channel_log.address is
 comment on column msg_delivery_channel_log.detail is
 '投递详情
 @len 0..';
+
+comment on column msg_delivery_channel_log.provider_code is
+'短信平台编码（msg_channel.options.provider：aliyun/tencent/huawei/volcengine/yunpian/generic）；非短信渠道为空';
+
+comment on column msg_delivery_channel_log.provider_msg_id is
+'平台流水号（阿里云 BizId / 腾讯 SerialNo / 华为 smsMsgId / 火山 MessageId）';
+
+comment on column msg_delivery_channel_log.provider_error_code is
+'平台返回的错误码（成功时为空）';
+
+comment on column msg_delivery_channel_log.provider_request_id is
+'平台请求 ID（RequestId / 对账标识）';
 
 comment on column msg_delivery_channel_log.creater_id is
 '创建者ID';

@@ -28,7 +28,7 @@
 //! `id` 是投递 ID：浏览器断开重连时自动带 `Last-Event-ID`，`/msg/my/sse` 用它
 //! 补发断线期间漏掉的帧。
 
-use super::{ChannelSender, SendOutcome};
+use super::{ChannelSender, FailureKind, SendOutcome};
 use crate::wkr::{conn, desktop};
 use async_trait::async_trait;
 use msg_api::cst::ChannelCode;
@@ -49,19 +49,28 @@ impl ChannelSender for SseSender {
 
     async fn send(&self, task: &DeliveryMsg) -> SendOutcome {
         if task.target_category_code != TC_USER {
-            return SendOutcome::Failed(format!(
-                "sse 渠道只投用户目标，收到 target_category={}",
-                task.target_category_code
-            ));
+            return SendOutcome::Failed {
+                reason: format!(
+                    "sse 渠道只投用户目标，收到 target_category={}",
+                    task.target_category_code
+                ),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         }
         let Ok(user_id) = task.target_id.parse::<u64>() else {
-            return SendOutcome::Failed(format!("用户 ID 不是合法数字: {}", task.target_id));
+            return SendOutcome::Failed {
+                reason: format!("用户 ID 不是合法数字: {}", task.target_id),
+                kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),            };
         };
         let push = match task.delivery_id {
             Some(delivery_id) => {
                 let db = match robotech::db::get_db_conn() {
                     Ok(db) => db,
-                    Err(e) => return SendOutcome::Failed(format!("取数据库连接失败: {e}")),
+                    Err(e) => return SendOutcome::Failed {
+                        reason: format!("取数据库连接失败: {e}"),
+                        kind: FailureKind::Retryable,
+                trace: super::ProviderTrace::default(),                    },
                 };
                 match desktop::build_push(db.as_ref(), delivery_id as i64).await {
                     Ok(Some(push)) => push,
@@ -70,11 +79,17 @@ impl ChannelSender for SseSender {
                         warn!(delivery_id, "这条投递没有可下发的桌面内容，跳过");
                         return SendOutcome::NoConnection;
                     }
-                    Err(e) => return SendOutcome::Failed(format!("组装桌面帧失败: {e}")),
+                    Err(e) => return SendOutcome::Failed {
+                        reason: format!("组装桌面帧失败: {e}"),
+                        kind: FailureKind::Retryable,
+                trace: super::ProviderTrace::default(),                    },
                 }
             }
             None if task.persisted => {
-                return SendOutcome::Failed("持久化投递缺少 delivery_id".to_string());
+                return SendOutcome::Failed {
+                    reason: "持久化投递缺少 delivery_id".to_string(),
+                    kind: FailureKind::Permanent,
+                trace: super::ProviderTrace::default(),                };
             }
             // 非持久化消息没有投递记录可查，直接用任务里的渲染结果组帧
             None => match desktop::build_push_live(task) {
@@ -86,6 +101,8 @@ impl ChannelSender for SseSender {
         if conn::send_user(user_id, push.to_sse_frame()) {
             SendOutcome::Delivered {
                 address: format!("user:{user_id}"),
+                provider_ref: None,
+                trace: super::ProviderTrace::default(),
             }
         } else {
             SendOutcome::NoConnection

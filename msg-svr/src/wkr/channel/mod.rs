@@ -11,11 +11,13 @@
 //! 4. 在 `msg_delivery_queue` 里为这个渠道配一条投递队列（主题 + 是否持久化），
 //!    执行器按表自动建立订阅。
 //!
-//! 投递侧（`msg-svr` 发任务的地方）不需要任何改动——它按渠道的投递队列配置
+//! 投递侧（`msg-svr` 发任务的地方）不需要任何改动——它按渠道的投递队列
 //! 发到对应主题。
 //!
-//! 库里配了 `ChannelCode` 之外的新 code 也不会走错路：`dispatch` 会明确返回
-//! 「渠道未实现」并打 error 日志，而不是静默丢弃。
+//! ## 失败分类
+//!
+//! [`SendOutcome::Failed`] 带 [`FailureKind`]：瞬时错误与限流交给队列重投，
+//! 永久失败 / 鉴权失败不再重投（见 [`SendOutcome::is_final`]）。
 
 pub mod email;
 pub mod nats;
@@ -29,15 +31,51 @@ use msg_api::msg::DeliveryMsg;
 use std::sync::{Arc, OnceLock};
 use tracing::error;
 
+/// # 失败分类
+///
+/// 决定这条失败要不要交回队列重投：
+///
+/// - [`FailureKind::Retryable`]：网络抖动、网关 5xx、平台内部错误，重投；
+/// - [`FailureKind::Throttled`]：平台频率超限，退避后重投；
+/// - [`FailureKind::Permanent`]：号码非法、模板 / 签名未审、被黑名单，重投无意义；
+/// - [`FailureKind::Auth`]：凭证无效、账户欠费 / 未开通，重投同样失败，需渠道级告警。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FailureKind {
+    Retryable,
+    Throttled,
+    Permanent,
+    Auth,
+}
+
+/// # 平台侧回执痕迹（短信等外部渠道）
+///
+/// 普通渠道全为空；短信渠道把平台编码、流水号、错误码、请求 ID 带出来落渠道日志，
+/// 便于对账与排查。
+#[derive(Debug, Clone, Default)]
+pub struct ProviderTrace {
+    pub provider_code: Option<String>,
+    pub provider_msg_id: Option<String>,
+    pub provider_error_code: Option<String>,
+    pub provider_request_id: Option<String>,
+}
+
 /// # 单次发送结果
 #[derive(Debug, Clone)]
 pub enum SendOutcome {
-    /// 已写入连接/网关，附带落库用的地址
-    Delivered { address: String },
+    /// 已写入连接 / 网关，附带落库用的地址；`provider_ref` 是平台侧流水号（短信渠道）
+    Delivered {
+        address: String,
+        provider_ref: Option<String>,
+        trace: ProviderTrace,
+    },
     /// 目标当前不在线（websocket 特有：没有连接就没有必要重试）
     NoConnection,
     /// 发送失败
-    Failed(String),
+    Failed {
+        reason: String,
+        kind: FailureKind,
+        trace: ProviderTrace,
+    },
 }
 
 impl SendOutcome {
@@ -49,7 +87,7 @@ impl SendOutcome {
     /// 落库用的地址
     pub fn address(&self) -> Option<String> {
         match self {
-            Self::Delivered { address } => Some(address.clone()),
+            Self::Delivered { address, .. } => Some(address.clone()),
             _ => None,
         }
     }
@@ -59,10 +97,44 @@ impl SendOutcome {
         match self {
             Self::Delivered { .. } => "发送成功",
             Self::NoConnection => "目标未连接",
-            Self::Failed(reason) => reason,
+            Self::Failed { reason, .. } => reason,
         }
     }
+
+    /// 失败分类（成功 / 无连接时为 `None`）
+    pub fn failure_kind(&self) -> Option<FailureKind> {
+        match self {
+            Self::Failed { kind, .. } => Some(*kind),
+            _ => None,
+        }
+    }
+
+    /// 平台侧回执痕迹
+    pub fn trace(&self) -> &ProviderTrace {
+        match self {
+            Self::Delivered { trace, .. } | Self::Failed { trace, .. } => trace,
+            Self::NoConnection => &EMPTY_TRACE,
+        }
+    }
+
+    /// 是否终态：永久失败 / 鉴权失败不再交回队列重投
+    pub fn is_final(&self) -> bool {
+        matches!(
+            self,
+            Self::Failed {
+                kind: FailureKind::Permanent | FailureKind::Auth,
+                ..
+            }
+        )
+    }
 }
+
+static EMPTY_TRACE: ProviderTrace = ProviderTrace {
+    provider_code: None,
+    provider_msg_id: None,
+    provider_error_code: None,
+    provider_request_id: None,
+};
 
 /// # 渠道发送器
 #[async_trait]
@@ -102,7 +174,11 @@ pub async fn dispatch(task: &DeliveryMsg) -> SendOutcome {
             "渠道类型未实现（请在 ChannelCode 里登记并注册发送器）: channel_type={}, event_code={}",
             task.channel_type, task.event_code
         );
-        return SendOutcome::Failed(format!("渠道未实现: {}", task.channel_type));
+        return SendOutcome::Failed {
+            reason: format!("渠道未实现: {}", task.channel_type),
+            kind: FailureKind::Permanent,
+            trace: ProviderTrace::default(),
+        };
     };
     match senders.iter().find(|sender| sender.channel() == channel) {
         Some(sender) => sender.send(task).await,
@@ -111,7 +187,11 @@ pub async fn dispatch(task: &DeliveryMsg) -> SendOutcome {
                 "渠道类型已登记但没注册发送器: channel={channel}, channel_type={}, event_code={}",
                 task.channel_type, task.event_code
             );
-            SendOutcome::Failed(format!("渠道未实现: {channel}"))
+            SendOutcome::Failed {
+                reason: format!("渠道未实现: {channel}"),
+                kind: FailureKind::Permanent,
+                trace: ProviderTrace::default(),
+            }
         }
     }
 }
