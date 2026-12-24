@@ -367,6 +367,14 @@ const SMS: ChannelOptionSchema = {
       showFor: ['yunpian'],
     },
     {
+      key: 'sign',
+      label: '短信签名 sign',
+      kind: 'text',
+      showFor: ['yunpian'],
+      placeholder: '【XX系统】',
+      tip: '纯文本短信自动前置；模板短信以平台模板里的签名为准',
+    },
+    {
       key: 'tplId',
       label: '模板编号 tplId',
       kind: 'text',
@@ -406,6 +414,14 @@ const SMS: ChannelOptionSchema = {
     },
 
     // 自定义 HTTP 网关
+    {
+      key: 'sign',
+      label: '短信签名 sign',
+      kind: 'text',
+      showFor: ['generic'],
+      placeholder: '【XX系统】',
+      tip: '默认报文里的 sign 字段与请求体模板的 {{sign}} 变量都取它',
+    },
     {
       key: 'gatewayUrl',
       required: true,

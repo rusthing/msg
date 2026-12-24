@@ -47,7 +47,16 @@ impl SmsProvider for Generic {
             }))
             .map_err(|e| SmsBuildError(e.to_string()))?
         } else {
-            common::render(task, &body_template)
+            common::render_with(
+                task,
+                &body_template,
+                &[
+                    ("mobile", mobile),
+                    ("sign", &env.sign),
+                    ("templateId", &env.template_id),
+                    ("templateParam", &env.template_param),
+                ],
+            )
         };
 
         let headers: Vec<(String, String)> = env
@@ -121,5 +130,76 @@ impl SmsProvider for Generic {
                 format!("平台返回失败: {}", common::truncate(body, 300)),
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use msg_api::cst::ChannelCode;
+    use serde_json::json;
+
+    fn envelope(body_template: &str) -> SmsEnvelope {
+        let raw = json!({
+            "provider": "generic",
+            "gatewayUrl": "http://sms-gw/send",
+            "bodyTemplate": body_template,
+            "sign": "【XX】",
+            "templateId": "T1"
+        });
+        SmsEnvelope::parse(&raw.to_string()).expect("配置解析失败")
+    }
+
+    fn task() -> DeliveryMsg {
+        DeliveryMsg {
+            persisted: true,
+            delivery_id: None,
+            delivery_target_id: None,
+            delivery_channel_id: None,
+            event_code: "alarm.dtw.dwell".to_string(),
+            message_id: 6,
+            event_source_id: 3,
+            message_category_id: 1,
+            business_id: None,
+            business_trigger_ms: None,
+            first_trigger_ms: None,
+            first_receive_ms: None,
+            title: "告警".to_string(),
+            content: "50碱区域有人停留超时".to_string(),
+            ext: None,
+            create_ms: 1_795_000_000_000,
+            simulated: false,
+            redeliver: false,
+            target_category_code: "user".to_string(),
+            target_category_id: 1,
+            target_id: "1".to_string(),
+            channel_id: 5,
+            channel_type: ChannelCode::Sms.as_str().to_string(),
+            address: Some("13800000000".to_string()),
+        }
+    }
+
+    #[test]
+    fn body_template_renders_mobile_and_sign() {
+        let env = envelope(r#"{"phone":"{{mobile}}","text":"{{sign}}{{content}}","tpl":"{{templateId}}"}"#);
+        let request = Generic
+            .build(&env, &task(), "13800000000")
+            .expect("报文组装失败");
+        assert_eq!(
+            request.body,
+            r#"{"phone":"13800000000","text":"【XX】50碱区域有人停留超时","tpl":"T1"}"#
+        );
+    }
+
+    #[test]
+    fn default_body_carries_mobile_content_sign() {
+        let env = envelope("");
+        let request = Generic
+            .build(&env, &task(), "13800000000")
+            .expect("报文组装失败");
+        let value: Value = serde_json::from_str(&request.body).expect("默认报文不是 JSON");
+        assert_eq!(value["mobile"], "13800000000");
+        assert_eq!(value["sign"], "【XX】");
+        assert_eq!(value["content"], "50碱区域有人停留超时");
     }
 }

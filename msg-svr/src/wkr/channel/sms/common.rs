@@ -29,6 +29,21 @@ pub fn render(task: &DeliveryMsg, template: &str) -> String {
     render_template(template, &builtins(task), &HashMap::new(), &HashMap::new())
 }
 
+/// 渲染报文模板，并把网关类报文才用得上的逐条变量并进内置变量：
+/// `mobile`（本条号码）、`sign`（短信签名）、`templateId`（模板编号）、
+/// `templateParam`（模板变量映射原文）。缺失的变量按渲染器约定保留原占位符。
+pub fn render_with(
+    task: &DeliveryMsg,
+    template: &str,
+    extra: &[(&'static str, &str)],
+) -> String {
+    let mut vars = builtins(task);
+    for (key, value) in extra {
+        vars.insert(key, (*value).to_string());
+    }
+    render_template(template, &vars, &HashMap::new(), &HashMap::new())
+}
+
 /// 手机号归一化：去掉空格 / 横线 / 括号，保留前导 `+` 与数字
 pub fn normalize_mobile(raw: &str) -> String {
     raw.chars()
