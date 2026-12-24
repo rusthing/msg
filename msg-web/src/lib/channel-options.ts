@@ -114,42 +114,6 @@ const SMS: ChannelOptionSchema = {
       tip: '决定走哪一套签名与报文协议；切换平台后下方表单会换成对应字段',
     },
 
-    // 公共：模板变量与本地频控，所有平台通用
-    {
-      key: 'templateParam',
-      label: '模板变量映射',
-      kind: 'textarea',
-      rows: 3,
-      placeholder: '{"1":"{{content}}","2":"{{title}}"}',
-      tip: 'JSON 对象：键是平台模板变量编号，值用消息变量；留空表示模板不带变量',
-    },
-    {
-      key: 'timeoutMs',
-      label: '超时（毫秒）',
-      kind: 'number',
-      min: 1000,
-      max: 60000,
-      placeholder: '5000',
-    },
-    {
-      key: 'qps',
-      label: '本地 QPS 上限',
-      kind: 'number',
-      min: 0,
-      max: 1000,
-      placeholder: '0（不限）',
-      tip: '进程内令牌桶第一道缓冲；0 表示不限制，平台侧限流仍会由驱动判为限流重投',
-    },
-    {
-      key: 'dailyPerMobile',
-      label: '单号码日上限',
-      kind: 'number',
-      min: 0,
-      max: 10000,
-      placeholder: '0（不限）',
-      tip: '避免误配置把同一号码刷爆；0 表示不限制',
-    },
-
     // 阿里云
     {
       key: 'accessKeyId',
@@ -466,7 +430,7 @@ const SMS: ChannelOptionSchema = {
       rows: 3,
       showFor: ['generic'],
       placeholder: '留空即 {"mobile":"…","content":"…"}',
-      tip: '变量：{{mobile}} {{content}} {{title}} {{eventCode}} {{sign}} {{templateId}}，缺失的变量注入空串',
+      tip: '变量：{{mobile}} {{content}} {{title}} {{eventCode}} {{sign}} {{templateId}} {{templateParam}}；未配置的变量保留原样',
     },
     {
       key: 'successField',
@@ -483,6 +447,42 @@ const SMS: ChannelOptionSchema = {
       showFor: ['generic'],
       placeholder: '0',
       tip: '与响应字段做字符串比较（数字、布尔也会转成字符串）',
+    },
+
+    // 公共：模板变量与本地频控，所有平台通用；放在平台字段之后，先填鉴权模板再调限流
+    {
+      key: 'templateParam',
+      label: '模板变量映射',
+      kind: 'textarea',
+      rows: 3,
+      placeholder: '{"1":"{{content}}","2":"{{title}}"}',
+      tip: 'JSON 对象：键是平台模板变量编号，值用消息变量；留空表示模板不带变量',
+    },
+    {
+      key: 'timeoutMs',
+      label: '超时（毫秒）',
+      kind: 'number',
+      min: 1000,
+      max: 60000,
+      placeholder: '5000',
+    },
+    {
+      key: 'qps',
+      label: '本地 QPS 上限',
+      kind: 'number',
+      min: 0,
+      max: 1000,
+      placeholder: '0（不限）',
+      tip: '进程内令牌桶第一道缓冲；0 表示不限制，平台侧限流仍会由驱动判为限流重投',
+    },
+    {
+      key: 'dailyPerMobile',
+      label: '单号码日上限',
+      kind: 'number',
+      min: 0,
+      max: 10000,
+      placeholder: '0（不限）',
+      tip: '避免误配置把同一号码刷爆；0 表示不限制',
     },
   ],
 };
