@@ -49,6 +49,7 @@ import { apiGetPage, type QueryParams } from '../api/client';
 import type { Row as MsgRow } from '../api/types';
 import BoolSwitch from '../components/BoolSwitch';
 import ChannelOptionsEditor from '../components/ChannelOptionsEditor';
+import { FieldTip } from '../components/FieldTip';
 import { JsonEditor } from '@/components/ui/JsonEditor';
 import JsonText from '../components/JsonText';
 import { OptionButtons } from '@/components/ui/OptionButtons';
@@ -278,10 +279,9 @@ function TemplateTabPane({
         rules={rules}
         // 输入过程中不校验，避免刚敲一个 `{` 就整片标红；失焦和保存时仍会校验
         validateTrigger={['onBlur']}
-        hint={field.tip}
         style={{ marginBottom: 0 }}
       >
-        {children}
+        <FieldTip tip={field.tip}>{children}</FieldTip>
       </FormField>
     </>
   );
@@ -1673,9 +1673,8 @@ export default function EntityPage({
                       ? ['onBlur']
                       : undefined
                   }
-                  hint={field.tip}
                 >
-                  {renderFormControl(field)}
+                  <FieldTip tip={field.tip}>{renderFormControl(field)}</FieldTip>
                 </FormField>
               </Col>
             ))}

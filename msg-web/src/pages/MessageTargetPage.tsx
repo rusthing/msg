@@ -35,6 +35,7 @@ import type { DirectoryBundle, DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
 import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
+import { FieldTip } from '../components/FieldTip';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
 import { orderByParam } from '../lib/table-sort';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
@@ -578,25 +579,26 @@ export default function MessageTargetPage() {
     <Form.Item
       name="targetId"
       label="目标标识"
-      hint={subjectTargetKeys ? `目标标识由事件标签中的 ${subjectTargetKeys} 决定，无需填写` : undefined}
     >
-      {subjectTargetKeys ? (
-        <Input disabled placeholder="由事件标签决定" />
-      ) : !subjectSource ? (
-        <Input allowClear maxLength={100} placeholder="留空表示该类别下的全部目标" />
-      ) : directory.error ? (
-        <Input allowClear maxLength={100} placeholder="目录加载失败，请手动填写编号" />
-      ) : (
-        <DirectoryPicker
-          bundle={directory.bundle}
-          kind={subjectSource}
-          loading={directory.loading}
-          title="选择目标"
-          placeholder="请选择目标"
-          nameLabel="目标"
-          emptyText="目录里还没有可选目标"
-        />
-      )}
+      <FieldTip tip={subjectTargetKeys ? `目标标识由事件标签中的 ${subjectTargetKeys} 决定，无需填写` : undefined}>
+        {subjectTargetKeys ? (
+          <Input disabled placeholder="由事件标签决定" />
+        ) : !subjectSource ? (
+          <Input allowClear maxLength={100} placeholder="留空表示该类别下的全部目标" />
+        ) : directory.error ? (
+          <Input allowClear maxLength={100} placeholder="目录加载失败，请手动填写编号" />
+        ) : (
+          <DirectoryPicker
+            bundle={directory.bundle}
+            kind={subjectSource}
+            loading={directory.loading}
+            title="选择目标"
+            placeholder="请选择目标"
+            nameLabel="目标"
+            emptyText="目录里还没有可选目标"
+          />
+        )}
+      </FieldTip>
     </Form.Item>
   );
 
@@ -743,10 +745,10 @@ export default function MessageTargetPage() {
           {subjectField}
           <Form.List name="conditions">
             {(fields, { add, remove }) => (
-              <Form.Item
-                label="生效条件"
-                hint="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的「未确认」催办发应急队（timeoutKind=unconfirmed）、数据检查的某个检查项只发运维群（policyCode=dcc.check.123）、紧急级别额外抄送（alertLevelId=4）"
-              >
+              <Form.Item label="生效条件">
+                <FieldTip
+                  tip="留空表示无条件生效；填了条件后，只有消息标签（labels）全部命中才投递给这个目标。同一消息可配多条不同条件的目标，例如 SOS 的「未确认」催办发应急队（timeoutKind=unconfirmed）、数据检查的某个检查项只发运维群（policyCode=dcc.check.123）、紧急级别额外抄送（alertLevelId=4）"
+                >
                 <Space direction="vertical" size={8} style={{ width: '100%' }}>
                   {fields.map((field) => {
                     const currentKey = String(
@@ -796,6 +798,7 @@ export default function MessageTargetPage() {
                     添加生效条件
                   </Button>
                 </Space>
+                </FieldTip>
               </Form.Item>
             )}
           </Form.List>
@@ -803,16 +806,17 @@ export default function MessageTargetPage() {
             name="channelIds"
             label="绑定渠道"
             rules={[{ required: true, type: 'array', min: 1, message: '请至少绑定一个渠道' }]}
-            hint="可多选；保存后该目标只从这些渠道投递"
           >
-            <Select
-              mode="multiple"
-              showSearch
-              allowClear
-              placeholder="请选择渠道"
-              options={channelOptions}
-              optionFilterProp="label"
-            />
+            <FieldTip tip="可多选；保存后该目标只从这些渠道投递">
+              <Select
+                mode="multiple"
+                showSearch
+                allowClear
+                placeholder="请选择渠道"
+                options={channelOptions}
+                optionFilterProp="label"
+              />
+            </FieldTip>
           </Form.Item>
         </Form>
       </Modal>
