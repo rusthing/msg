@@ -103,22 +103,44 @@ impl SmsProvider for Aliyun {
     }
 
     fn parse(&self, _env: &SmsEnvelope, status: u16, body: &str) -> ProviderOutcome {
+        // 阿里云的成功与部分失败都走 HTTP 200（业务码在 Code 里）；鉴权 / RAM 权限 /
+        // 签名类错误则直接回 HTTP 4xx，响应体仍是同一套 JSON（Code / Message /
+        // RequestId）。两种都要把平台码和 RequestId 留下来：前者进
+        // provider_error_code 给界面展示，后者用于找阿里云对账，不能只塞进截断文本。
+        let value: Option<Value> = serde_json::from_str(body).ok();
+
         if !(200..300).contains(&status) {
-            let kind = if status == 401 || status == 403 {
-                FailureKind::Auth
-            } else {
-                FailureKind::Retryable
-            };
-            return ProviderOutcome::failure(
-                kind,
-                None,
-                format!("HTTP {status}: {}", common::truncate(body, 300)),
+            let code = value
+                .as_ref()
+                .and_then(|v| v.get("Code"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let message = value
+                .as_ref()
+                .and_then(|v| v.get("Message"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let request_id = value
+                .as_ref()
+                .and_then(|v| v.get("RequestId"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let mut outcome = ProviderOutcome::failure(
+                Self::classify(status, code),
+                (!code.is_empty()).then(|| code.to_string()),
+                if message.is_empty() {
+                    format!("HTTP {status}: {}", common::truncate(body, 300))
+                } else {
+                    message.to_string()
+                },
             );
+            outcome.request_id = request_id;
+            return outcome;
         }
 
-        let value: Value = match serde_json::from_str(body) {
-            Ok(value) => value,
-            Err(_) => return ProviderOutcome::success(None, None, "已提交"),
+        let value: Value = match value {
+            Some(value) => value,
+            None => return ProviderOutcome::success(None, None, "已提交"),
         };
         let code = value
             .get("Code")
@@ -147,27 +169,58 @@ impl SmsProvider for Aliyun {
             });
         }
 
-        let kind = match code {
-            "isv.BUSINESS_LIMIT_CONTROL" => FailureKind::Throttled,
-            "isv.MOBILE_NUMBER_ILLEGAL"
-            | "isv.MOBILE_NUMBER_BLACKLIST"
-            | "isv.SMS_TEMPLATE_ILLEGAL"
-            | "isv.SMS_SIGNATURE_ILLEGAL" => FailureKind::Permanent,
-            "isv.AMOUNT_NOT_ENOUGH"
-            | "isv.ACCOUNT_NOT_EXISTS"
-            | "InvalidAccessKeyId.NotFound"
-            | "SignatureDoesNotMatch" => FailureKind::Auth,
-            _ => FailureKind::Retryable,
-        };
-        ProviderOutcome::failure(
-            kind,
+        let mut outcome = ProviderOutcome::failure(
+            Self::classify(status, code),
             Some(code.to_string()),
             if message.is_empty() {
                 common::truncate(body, 300).to_string()
             } else {
                 message.to_string()
             },
-        )
+        );
+        outcome.request_id = request_id;
+        outcome
+    }
+}
+
+impl Aliyun {
+    /// 错误码 / HTTP 状态 → 失败种类
+    ///
+    /// - `Throttled`：限流 / 日限额，退避后重投有意义；
+    /// - `Permanent`：号码、模板、模板变量等，重投多少次都一样，直接终态；
+    /// - `Auth`：AK / 签名 / RAM 权限 / 余额，重投只会刷错误日志，直接终态；
+    /// - 其余（含未知码、5xx、网络级错误）按可重试处理。
+    fn classify(status: u16, code: &str) -> FailureKind {
+        match code {
+            "isv.BUSINESS_LIMIT_CONTROL" | "isv.DAY_LIMIT_CONTROL" => FailureKind::Throttled,
+            "isv.MOBILE_NUMBER_ILLEGAL"
+            | "isv.MOBILE_NUMBER_BLACKLIST"
+            | "isv.MOBILE_COUNT_OVER_LIMIT"
+            | "isv.SMS_TEMPLATE_ILLEGAL"
+            | "isv.SMS_SIGNATURE_ILLEGAL"
+            | "isv.TEMPLATE_MISSING_PARAMETERS"
+            | "isv.INVALID_JSON_PARAM"
+            | "isv.PARAM_LENGTH_LIMIT"
+            | "isv.PARAM_NOT_SUPPORT_URL"
+            | "isv.OUT_OF_SERVICE" => FailureKind::Permanent,
+            "isv.AMOUNT_NOT_ENOUGH"
+            | "isv.ACCOUNT_NOT_EXISTS"
+            | "InvalidAccessKeyId.NotFound"
+            | "InvalidAccessKeyId.Inactive"
+            | "SignatureDoesNotMatch"
+            | "Forbidden.RAM"
+            | "NoPermission" => FailureKind::Auth,
+            _ => {
+                if status == 401 || status == 403 {
+                    FailureKind::Auth
+                } else if (400..500).contains(&status) {
+                    // 4xx 说明请求本身被平台拒绝（参数 / 路径 / 方法），重投不会变好
+                    FailureKind::Permanent
+                } else {
+                    FailureKind::Retryable
+                }
+            }
+        }
     }
 }
 
@@ -219,5 +272,50 @@ mod tests {
     fn limit_control_is_throttled() {
         let outcome = Aliyun.parse(&envelope(), 200, r#"{"Code":"isv.BUSINESS_LIMIT_CONTROL"}"#);
         assert_eq!(outcome.kind, FailureKind::Throttled);
+    }
+
+    #[test]
+    fn forbidden_http_403_keeps_code_and_request_id() {
+        // 真实线上响应形态：RAM 子账号无 dysms:SendSms 权限时回的 HTTP 403
+        let outcome = Aliyun.parse(
+            &envelope(),
+            403,
+            r#"{"Code":"Forbidden.RAM","Message":"User not authorized to operate on the specified resource.","RequestId":"req-403","AccessDeniedDetail":{"AuthAction":"dysms:SendSms","NoPermissionType":"ImplicitDeny"}}"#,
+        );
+        assert!(!outcome.ok);
+        assert_eq!(outcome.kind, FailureKind::Auth);
+        assert_eq!(outcome.error_code.as_deref(), Some("Forbidden.RAM"));
+        assert_eq!(outcome.request_id.as_deref(), Some("req-403"));
+        assert_eq!(
+            outcome.message,
+            "User not authorized to operate on the specified resource."
+        );
+    }
+
+    #[test]
+    fn http_403_without_json_body_falls_back_to_status() {
+        let outcome = Aliyun.parse(&envelope(), 403, "Forbidden");
+        assert_eq!(outcome.kind, FailureKind::Auth);
+        assert!(outcome.error_code.is_none());
+        assert!(outcome.message.contains("HTTP 403"));
+    }
+
+    #[test]
+    fn template_missing_parameters_is_permanent() {
+        let outcome = Aliyun.parse(
+            &envelope(),
+            200,
+            r#"{"Code":"isv.TEMPLATE_MISSING_PARAMETERS","Message":"模板变量缺少对应参数值","RequestId":"req-t"}"#,
+        );
+        assert_eq!(outcome.kind, FailureKind::Permanent);
+        assert_eq!(outcome.request_id.as_deref(), Some("req-t"));
+    }
+
+    #[test]
+    fn unknown_4xx_is_permanent_and_5xx_is_retryable() {
+        let bad_request = Aliyun.parse(&envelope(), 400, r#"{"Code":"InvalidParameter"}"#);
+        assert_eq!(bad_request.kind, FailureKind::Permanent);
+        let server_error = Aliyun.parse(&envelope(), 502, "Bad Gateway");
+        assert_eq!(server_error.kind, FailureKind::Retryable);
     }
 }
