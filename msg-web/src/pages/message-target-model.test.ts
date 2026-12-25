@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import type { Row } from '../api/types';
 import {
   buildMatchLabels,
+  commonChannelIds,
   conditionValueOptions,
   defaultTargetMode,
   describeCondition,
+  messageScopeParams,
   modesForCategory,
   parseConditions,
   splitTargetKeys,
   targetModeOf,
+  targetRuleKey,
+  toggleMessageSelection,
 } from './message-target-model';
 
 const userCategory = { id: '1', code: 'user', name: '用户', allowBroadcast: true, targetKeys: 'userIds' } as Row;
@@ -114,5 +118,38 @@ describe('生效条件 matchLabels', () => {
       { value: 'alarm.b', label: 'B（alarm.b）' },
     ]);
     expect(conditionValueOptions('timeoutKind', [])).toHaveLength(2);
+  });
+});
+
+describe('左部消息多选与范围参数', () => {
+  it('切换选中态：选中追加、再点移除，不改入参', () => {
+    const initial = ['1', '2'];
+    expect(toggleMessageSelection(initial, '3')).toEqual(['1', '2', '3']);
+    expect(toggleMessageSelection(initial, '1')).toEqual(['2']);
+    expect(initial).toEqual(['1', '2']);
+  });
+
+  it('消息范围参数：空选择不带任何条件，多选走 IN 列表', () => {
+    expect(messageScopeParams([])).toEqual({});
+    expect(messageScopeParams(['9', '7'])).toEqual({
+      'message_id-op': 'il',
+      'message_id-0': '9',
+      'message_id-1': '7',
+    });
+  });
+
+  it('目标唯一键由消息 + 类别 + 目标标识 + 条件决定', () => {
+    const base = targetRuleKey('1', '2', 'u1', '');
+    expect(targetRuleKey('1', '2', 'u1', '')).toBe(base);
+    expect(targetRuleKey('9', '2', 'u1', '')).not.toBe(base);
+    expect(targetRuleKey('1', '2', 'u1', '{"a":"1"}')).not.toBe(base);
+    expect(targetRuleKey('1', '2', '', '')).not.toBe(base);
+  });
+
+  it('批量改渠道预填：仅当所有行渠道集合完全一致', () => {
+    expect(commonChannelIds([['2', '1'], ['1', '2']])).toEqual(['2', '1']);
+    expect(commonChannelIds([['1'], ['1', '2']])).toEqual([]);
+    expect(commonChannelIds([[], []])).toEqual([]);
+    expect(commonChannelIds([])).toEqual([]);
   });
 });

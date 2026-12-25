@@ -1,22 +1,19 @@
 /**
- * # 消息目标（消息优先的主从结构）
+ * # 消息目标（消息多选 + 标准表格）
  *
- * 旧页把「消息目标的 41 行配置」平铺成一张表，问题不在列多，而在概念被压扁了：
- * 同一行同时承载「发给谁 / 何时发 / 走哪些渠道」，而「发给谁」的三种语义
- * （指定对象、由事件标签决定、全部）只靠 target_id 是否为空隐式表达；类别配了
- * targetKeys 时，空目标实际上是「由事件标签决定」，列表却显示「全部目标」，
- * 编辑弹窗还会强制清空目标标识（把指定用户的目标悄悄改成动态目标）。
+ * 左栏是消息列表（来源页签 + 关键字搜索 + 多选）：勾选一条或多条消息，勾选结果就是右栏的
+ * 查询范围；一条都没勾时右栏为空态（不展示「全部消息的目标」兜底）。
+ * 右栏是所选消息的接收目标，统一用 SpecTable 标准表格系列：列筛选、多表头排序、跨页多选、
+ * 导出（当前筛选 / 导出所选）、工具四件套与分页左下角总数；批量操作支持改渠道、复制到其他
+ * 消息、删除（审核口令）。
  *
- * 这里改成消息优先的两栏：
- * - 左栏先选消息（来源页签 + 关键字搜索，带该消息的目标条数）；
- * - 右栏只维护这一条消息的接收规则，按「发给谁 / 生效条件 / 投递渠道」三行读；
- * - 新增/编辑把三种语义显式做成按钮组，并修掉目录地址、目标名显示、编辑清空
- *   目标标识等问题。
+ * 新增弹窗里的「所属消息」可多选（默认带入左栏已选消息），保存时逐条创建并汇总失败原因；
+ * 编辑弹窗里保持单选（把这条目标改归属到另一条消息）。
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PageQuery } from '@/lib/api-types';
-import { Check, Eye, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 
 import { useToast } from '@/components/ui/overlay';
 import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
@@ -24,16 +21,18 @@ import { AutoComplete, Descriptions, Drawer, Input, Modal, Select } from '../com
 import {
   Badge,
   Button,
-  CopyButton,
   EmptyState,
   ErrorBlock,
   Field,
   LoadingBlock,
-  Pagination,
+  ResetFiltersButton,
   SearchInput,
 } from '../components/ui/primitives';
 import { OptionButtons } from '../components/ui/OptionButtons';
 import { SplitPane } from '../components/ui/split-pane';
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
+import { ExportMenu, type ExportFormat } from '@/components/crud/export-menu';
+import type { ColumnFilterValues } from '@/components/crud/column-filter';
 import { crudOf } from '../api/crud';
 import { loadDirectory, type DirectoryEntry, type DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
@@ -45,6 +44,14 @@ import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
 import { errorMessage, formatMs, shortId } from '@/lib/format';
 import { keywordMatcher } from '@/lib/keyword';
+import { orderByParam } from '@/lib/table-sort';
+import {
+  exportCellText,
+  exportFileTitle,
+  exportMatrixViaAdm,
+  exportRawText,
+  type AutoExportColumn,
+} from '@/lib/list-export';
 import { cn } from '@/lib/utils';
 import {
   CONDITION_KEY_DEFS,
@@ -52,15 +59,19 @@ import {
   categoryLabel,
   channelLabel,
   channelTypeLabel,
+  commonChannelIds,
   conditionValueOptions,
   conditionValuePlaceholder,
   defaultTargetMode,
   describeCondition,
+  messageScopeParams,
   modesForCategory,
   parseConditions,
   splitTargetKeys,
   subjectSourceOf,
   targetModeOf,
+  targetRuleKey,
+  toggleMessageSelection,
   type ConditionDescription,
   type ConditionRow,
   type TargetMode,
@@ -73,6 +84,7 @@ const CONDITION_KEY_OPTIONS = CONDITION_KEY_DEFS.map((definition) => ({
 }));
 
 const targetApi = crudOf('/msg/message-target');
+const targetSearchApi = crudOf('/msg/message-target/search');
 const bindingApi = crudOf('/msg/message-target-channel');
 const messageApi = crudOf('/msg/message');
 const categoryApi = crudOf('/msg/target-category');
@@ -102,6 +114,8 @@ const EMPTY_TARGET_OPTIONS: TargetOptions = {
 type DirectoryNameMaps = Partial<Record<DirectoryKind, Map<string, DirectoryEntry>>>;
 
 interface TargetDraft {
+  /** 所属消息：新增时可多选（逐条创建），编辑时只保留一条 */
+  messageIds: string[];
   targetCategoryId: string;
   targetMode: TargetMode;
   targetId: string;
@@ -110,6 +124,7 @@ interface TargetDraft {
 }
 
 const EMPTY_DRAFT: TargetDraft = {
+  messageIds: [],
   targetCategoryId: '',
   targetMode: 'pick',
   targetId: '',
@@ -118,6 +133,7 @@ const EMPTY_DRAFT: TargetDraft = {
 };
 
 interface FormErrors {
+  messages?: string;
   category?: string;
   target?: string;
   channels?: string;
@@ -139,6 +155,26 @@ interface ChannelItem {
   name: string;
   enabled: boolean;
   missing?: boolean;
+}
+
+interface BatchFailure {
+  key: string;
+  label: string;
+  reason: unknown;
+}
+
+function BatchFailureList({ items }: { items: BatchFailure[] }) {
+  if (items.length === 0) return null;
+  return (
+    <span className="block space-y-0.5">
+      {items.slice(0, 3).map((item) => (
+        <span key={item.key} className="block">
+          {item.label}：{errorMessage(item.reason)}
+        </span>
+      ))}
+      {items.length > 3 ? <span className="block">…另有 {items.length - 3} 条失败</span> : null}
+    </span>
+  );
 }
 
 function ConditionChip({ desc }: { desc: ConditionDescription }) {
@@ -233,6 +269,140 @@ function ChannelPicker({
   );
 }
 
+/**
+ * 所属消息选择器：带搜索的勾选列表（multiple=false 时是单选）。
+ * 弹窗里「所属消息」「复制到消息」共用，默认值传入调用方当前的勾选值。
+ */
+function MessagePicker({
+  messages,
+  value,
+  onChange,
+  multiple = true,
+}: {
+  messages: Row[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  multiple?: boolean;
+}) {
+  const [searchText, setSearchText] = useState('');
+  const [keyword, setKeyword] = useState('');
+
+  const byId = useMemo(() => {
+    const map = new Map<string, Row>();
+    for (const row of messages) map.set(String(row.id), row);
+    return map;
+  }, [messages]);
+
+  const visible = useMemo(() => {
+    const matches = keywordMatcher(keyword);
+    return messages.filter((row) =>
+      matches(`${String(row.name ?? '')}\n${String(row.eventCode ?? '')}`),
+    );
+  }, [messages, keyword]);
+
+  const toggle = (id: string) => {
+    if (multiple) {
+      onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
+    } else {
+      onChange([id]);
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="max-h-[88px] min-h-[38px] overflow-y-auto border-b border-line px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {value.length === 0 ? (
+            <span className="text-[12px] text-muted">未选择消息</span>
+          ) : (
+            value.map((id) => {
+              const message = byId.get(id);
+              const name = message
+                ? String(message.name || message.eventCode || shortId(id))
+                : `消息 #${shortId(id)}`;
+              return (
+                <span
+                  key={id}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 text-[11.5px] text-accent-strong"
+                >
+                  <span className="max-w-[220px] truncate" title={name}>
+                    {name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`移除 ${name}`}
+                    title="移除"
+                    onClick={() => onChange(value.filter((item) => item !== id))}
+                    className="grid size-3.5 shrink-0 place-items-center rounded-full text-accent-strong/70 transition-colors hover:bg-surface hover:text-accent-strong"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              );
+            })
+          )}
+        </div>
+      </div>
+      <div className="px-2 py-1.5">
+        <SearchInput
+          value={searchText}
+          onChange={setSearchText}
+          onEnter={(next) => setKeyword(next ?? searchText)}
+          onEscape={() => {
+            setSearchText('');
+            setKeyword('');
+          }}
+          placeholder="搜索消息名称或事件编码"
+          ariaLabel={multiple ? '搜索所属消息' : '搜索消息'}
+        />
+      </div>
+      <div className="max-h-[156px] overflow-y-auto border-t border-line/70 px-1 py-1">
+        {visible.length === 0 ? (
+          <p className="px-2 py-3 text-center text-[12px] text-muted">没有匹配的消息</p>
+        ) : (
+          <div className="flex flex-col gap-0.5">
+            {visible.map((message) => {
+              const id = String(message.id);
+              const active = value.includes(id);
+              const name = String(message.name || message.eventCode || shortId(id));
+              const eventCode = String(message.eventCode ?? '');
+              return (
+                <label
+                  key={id}
+                  title={eventCode ? `${name}（${eventCode}）` : name}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[12px] transition-colors',
+                    active ? 'bg-accent-soft text-accent-strong' : 'text-ink hover:bg-sunken',
+                  )}
+                >
+                  <input
+                    type={multiple ? 'checkbox' : 'radio'}
+                    name={multiple ? undefined : 'target-message-single'}
+                    checked={active}
+                    onChange={() => toggle(id)}
+                    className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  {eventCode ? (
+                    <span className="truncate font-mono text-[10.5px] text-muted">{eventCode}</span>
+                  ) : null}
+                  {message.enabled === false ? (
+                    <span className="shrink-0 text-[10.5px] text-warn">停用</span>
+                  ) : null}
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="border-t border-line bg-sunken/40 px-2 py-1 text-right text-[11px] text-muted">
+        已选 {value.length} 条
+        {multiple ? '（可多选）' : '（单选）'}
+      </div>
+    </div>
+  );
+}
+
 /** # 消息目标页 */
 export default function MessageTargetPage() {
   const toast = useToast();
@@ -240,7 +410,8 @@ export default function MessageTargetPage() {
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
   const [searchText, setSearchText] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [selectedMessageId, setSelectedMessageId] = useState<string | undefined>(undefined);
+  /** 左栏已选消息（多选）：空数组表示未选，此时右栏为空态 */
+  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
 
   const loadOptions = useCallback(async (): Promise<TargetOptions> => {
     const results = await Promise.allSettled([
@@ -289,6 +460,14 @@ export default function MessageTargetPage() {
     'msg-message-target-directory-names',
   );
 
+  const messageRows = useMemo(() => {
+    const map = new Map<string, Row>();
+    for (const row of options.messages) {
+      map.set(String(row.id), row);
+    }
+    return map;
+  }, [options.messages]);
+
   const messageLabels = useMemo(() => {
     const map = new Map<string, string>();
     for (const row of options.messages) {
@@ -296,6 +475,14 @@ export default function MessageTargetPage() {
     }
     return map;
   }, [options.messages]);
+
+  const messageNameOf = useCallback(
+    (id: unknown) => {
+      const key = String(id ?? '');
+      return messageLabels.get(key) ?? `消息 #${shortId(key)}`;
+    },
+    [messageLabels],
+  );
 
   const sourceLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -368,21 +555,33 @@ export default function MessageTargetPage() {
       );
   }, [options.messages, activeSourceId, keyword]);
 
-  /** 当前筛选下选中项不在了就自动落到第一条，避免右栏显示一条左栏看不见的消息 */
-  useEffect(() => {
-    if (selectedMessageId && visibleMessages.some((row) => String(row.id) === selectedMessageId)) {
-      return;
-    }
-    setSelectedMessageId(visibleMessages.length ? String(visibleMessages[0].id) : undefined);
-  }, [visibleMessages, selectedMessageId]);
-
-  const selectedMessage = useMemo(
-    () => visibleMessages.find((row) => String(row.id) === selectedMessageId),
-    [visibleMessages, selectedMessageId],
+  const selectedIdSet = useMemo(() => new Set(selectedMessageIds), [selectedMessageIds]);
+  const selectedMessages = useMemo(
+    () =>
+      selectedMessageIds
+        .map((id) => messageRows.get(id))
+        .filter((row): row is Row => Boolean(row)),
+    [selectedMessageIds, messageRows],
   );
 
+  const visibleSelectedCount = visibleMessages.reduce(
+    (count, row) => count + (selectedIdSet.has(String(row.id)) ? 1 : 0),
+    0,
+  );
+  const allVisibleSelected =
+    visibleMessages.length > 0 && visibleSelectedCount === visibleMessages.length;
+  const someVisibleSelected =
+    visibleSelectedCount > 0 && visibleSelectedCount < visibleMessages.length;
+
+  // 右栏表格状态：列筛选、排序、已选目标行（跨页保留）
+  const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const selectedRowsRef = useRef<Map<string, Row>>(new Map());
+  const columnsRef = useRef<SpecColumn<Row>[]>([]);
+
   const fetchTargets = useCallback(
-    (params: PageQuery) => targetApi.page({ ...params, _orderBy: 'create_ms:asc' }),
+    (params: PageQuery) => targetSearchApi.page(params),
     [],
   );
   const {
@@ -395,16 +594,91 @@ export default function MessageTargetPage() {
     reload: reloadTargets,
     setPageNum,
     setPageSize,
-  } = usePagedQuery<Row>(fetchTargets, {}, 10, 'msg-message-targets-by-message', {
-    enabled: Boolean(selectedMessageId),
+  } = usePagedQuery<Row>(fetchTargets, {}, 10, 'msg-message-targets-by-scope', {
+    enabled: selectedMessageIds.length > 0,
     keepPrevious: false,
   });
 
+  const clearTargetSelection = useCallback(() => {
+    setSelectedKeys([]);
+    selectedRowsRef.current.clear();
+  }, []);
+
+  /** 用当前选中消息 + 列筛选 + 排序拼 search/page 查询并发起检索 */
+  const runTargetQuery = useCallback(
+    (messageIds: string[], filters: ColumnFilterValues, nextSorts: SpecSort[]) => {
+      if (messageIds.length === 0) return;
+      searchTargets({
+        ...messageScopeParams(messageIds),
+        _orderBy: orderByParam(nextSorts, 'update_ms:desc'),
+        ...specColumnFilterParams(columnsRef.current, filters),
+      });
+    },
+    [searchTargets],
+  );
+
+  const setMessageSelection = useCallback(
+    (next: string[]) => {
+      setSelectedMessageIds(next);
+      clearTargetSelection();
+      runTargetQuery(next, columnFilters, sorts);
+    },
+    [clearTargetSelection, columnFilters, runTargetQuery, sorts],
+  );
+
+  const toggleMessage = (id: string) => {
+    setMessageSelection(toggleMessageSelection(selectedMessageIds, id));
+  };
+
+  const toggleVisibleMessages = (checked: boolean) => {
+    const visibleIdSet = new Set(visibleMessages.map((row) => String(row.id)));
+    const next = checked
+      ? Array.from(new Set([...selectedMessageIds, ...visibleIdSet]))
+      : selectedMessageIds.filter((id) => !visibleIdSet.has(id));
+    setMessageSelection(next);
+  };
+
+  const handleColumnFiltersChange = (next: ColumnFilterValues) => {
+    setColumnFilters(next);
+    clearTargetSelection();
+    runTargetQuery(selectedMessageIds, next, sorts);
+  };
+
+  const handleSortsChange = (next: SpecSort[]) => {
+    // 排序不改变筛选口径，跨页勾选保留
+    setSorts(next);
+    runTargetQuery(selectedMessageIds, columnFilters, next);
+  };
+
+  const resetColumnQuery = () => {
+    setColumnFilters({});
+    setSorts([]);
+    clearTargetSelection();
+    runTargetQuery(selectedMessageIds, {}, []);
+  };
+
+  /** 数据刷新后把仍在勾选里的行缓存下来（跨页 / 导出所选 / 批量复制都要用） */
   useEffect(() => {
-    if (selectedMessageId) {
-      searchTargets({ messageId: selectedMessageId });
+    if (selectedKeys.length === 0) return;
+    const wanted = new Set(selectedKeys);
+    for (const row of data.list) {
+      const id = String(row.id);
+      if (wanted.has(id)) selectedRowsRef.current.set(id, row);
     }
-  }, [selectedMessageId, searchTargets]);
+  }, [data.list, selectedKeys]);
+
+  const selectedTargetRows = useCallback(
+    () =>
+      selectedKeys
+        .map((id) => selectedRowsRef.current.get(id))
+        .filter((row): row is Row => Boolean(row)),
+    [selectedKeys],
+  );
+
+  const channelIdsOf = useCallback(
+    (row: Row) => channelsByTarget.get(String(row.id)) ?? [],
+    [channelsByTarget],
+  );
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -417,6 +691,20 @@ export default function MessageTargetPage() {
   const [auditPassword, setAuditPassword] = useState('');
   const [auditError, setAuditError] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [batchChannelOpen, setBatchChannelOpen] = useState(false);
+  const [batchChannelIds, setBatchChannelIds] = useState<string[]>([]);
+  const [batchChannelError, setBatchChannelError] = useState('');
+  const [batchChannelSaving, setBatchChannelSaving] = useState(false);
+  const [batchCopyOpen, setBatchCopyOpen] = useState(false);
+  const [batchCopyMessageIds, setBatchCopyMessageIds] = useState<string[]>([]);
+  const [batchCopyError, setBatchCopyError] = useState('');
+  const [batchCopySaving, setBatchCopySaving] = useState(false);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeletePassword, setBatchDeletePassword] = useState('');
+  const [batchDeleteError, setBatchDeleteError] = useState('');
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
   const draftCategory = categoryRows.get(draft.targetCategoryId);
   const draftSubjectSource = subjectSourceOf(draftCategory);
@@ -497,31 +785,465 @@ export default function MessageTargetPage() {
   );
 
   const openAdd = () => {
-    if (!selectedMessage) return;
+    if (selectedMessageIds.length === 0) return;
     setEditing(null);
-    setDraft({ ...EMPTY_DRAFT, conditions: [], channelIds: [] });
+    setDraft({ ...EMPTY_DRAFT, messageIds: [...selectedMessageIds] });
     setChannelsTouched(false);
     setFormErrors({});
     setFormOpen(true);
   };
 
-  const openEdit = (row: Row) => {
-    const category = categoryRows.get(String(row.targetCategoryId));
-    const parsed = parseConditions(row.matchLabels);
-    if (parsed.invalid) {
-      toast.info('这条目标原有的生效条件无法解析，保存前请重新填写，否则条件会被清空');
+  const openEdit = useCallback(
+    (row: Row) => {
+      const category = categoryRows.get(String(row.targetCategoryId));
+      const parsed = parseConditions(row.matchLabels);
+      if (parsed.invalid) {
+        toast.info('这条目标原有的生效条件无法解析，保存前请重新填写，否则条件会被清空');
+      }
+      setEditing(row);
+      setDraft({
+        messageIds: [String(row.messageId ?? '')],
+        targetCategoryId: String(row.targetCategoryId ?? ''),
+        targetMode: targetModeOf(row.targetId, category),
+        targetId: String(row.targetId ?? ''),
+        conditions: parsed.rows,
+        channelIds: channelsByTarget.get(String(row.id)) ?? [],
+      });
+      setChannelsTouched(true);
+      setFormErrors({});
+      setFormOpen(true);
+    },
+    [categoryRows, channelsByTarget, toast],
+  );
+
+  const remove = useCallback((row: Row) => {
+    setDeleteTarget(row);
+    setAuditPassword('');
+    setAuditError('');
+  }, []);
+
+  const columns = useMemo<SpecColumn<Row>[]>(() => {
+    const categoryFilterOptions = options.categories
+      .map((row) => ({ value: String(row.id), label: categoryLabel(row) }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+    return [
+      {
+        title: '消息',
+        dataIndex: 'messageId',
+        width: 172,
+        render: (value: unknown) => {
+          const id = String(value ?? '');
+          const message = messageRows.get(id);
+          const name = message ? String(message.name || message.eventCode || shortId(id)) : `消息 #${shortId(id)}`;
+          const eventCode = message ? String(message.eventCode ?? '') : '';
+          return (
+            <span className="flex min-w-0 flex-col gap-0.5" title={eventCode || id}>
+              <span className="truncate text-[12.5px] leading-4 font-medium text-ink">{name}</span>
+              {eventCode ? (
+                <span className="truncate font-mono text-[10.5px] leading-3 text-muted">{eventCode}</span>
+              ) : null}
+            </span>
+          );
+        },
+      },
+      {
+        title: '目标类别',
+        dataIndex: 'targetCategoryId',
+        sortable: false,
+        filter: { field: 'target_category_id', options: categoryFilterOptions },
+        render: (value: unknown) => {
+          const id = String(value ?? '');
+          const category = categoryRows.get(id);
+          return (
+            <Badge tone="accent">
+              {category ? categoryLabel(category) : `未知类别 #${shortId(id)}`}
+            </Badge>
+          );
+        },
+      },
+      {
+        title: '目标对象',
+        dataIndex: 'targetId',
+        filter: { field: 'target_id', type: 'text', placeholder: '目标标识包含' },
+        render: (_value: unknown, row: Row) => {
+          const target = resolveTarget(row);
+          if (target.mono) {
+            return <span className="break-all font-mono text-[12px] text-ink">{target.name}</span>;
+          }
+          return (
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span
+                className={cn(
+                  'break-all text-[12.5px] font-medium',
+                  target.missing ? 'text-warn' : 'text-ink',
+                )}
+              >
+                {target.name}
+              </span>
+              {target.mode === 'label' ? <Badge tone="info">动态</Badge> : null}
+              {target.detail ? (
+                <span className="font-mono text-[11px] text-muted">{target.detail}</span>
+              ) : null}
+              {target.missing ? <Badge tone="warn">未找到</Badge> : null}
+              {target.disabled ? <Badge tone="warn">对象已停用</Badge> : null}
+            </span>
+          );
+        },
+      },
+      {
+        title: '生效条件',
+        dataIndex: 'matchLabels',
+        width: 210,
+        sortable: false,
+        filter: { field: 'match_labels', type: 'text', placeholder: '条件包含' },
+        render: (_value: unknown, row: Row) => {
+          const parsed = parseConditions(row.matchLabels);
+          if (parsed.invalid) {
+            return <span className="text-[12px] text-danger">条件格式异常，请编辑后重新保存</span>;
+          }
+          if (parsed.rows.length === 0) {
+            return <span className="text-[12px] text-muted">始终生效（不限消息标签）</span>;
+          }
+          return (
+            <div className="flex flex-wrap gap-1">
+              {parsed.rows.map((condition, conditionIndex) => (
+                <ConditionChip
+                  key={`${condition.key ?? ''}-${conditionIndex}`}
+                  desc={describeCondition(condition, options.messages)}
+                />
+              ))}
+            </div>
+          );
+        },
+      },
+      {
+        title: '投递渠道',
+        key: 'channels',
+        width: 190,
+        sortable: false,
+        render: (_value: unknown, row: Row) => {
+          const items = rowChannels(row);
+          if (items.length === 0) {
+            return <span className="text-[12px] text-danger">未绑定渠道（不会投递）</span>;
+          }
+          return (
+            <div className="flex flex-wrap gap-1">
+              {items.map((item) => (
+                <ChannelChip key={item.id} item={item} />
+              ))}
+            </div>
+          );
+        },
+      },
+      {
+        title: '更新时间',
+        dataIndex: 'updateMs',
+        width: 160,
+        filter: { field: 'update_ms', type: 'datetime', precision: 'datetime' },
+        render: (value: unknown) => (
+          <span className="whitespace-nowrap font-mono text-[11.5px] text-muted">
+            {formatMs(value as string)}
+          </span>
+        ),
+      },
+      {
+        title: '操作',
+        key: 'actions',
+        render: (_value: unknown, row: Row) => (
+          <div className="flex items-center gap-0.5 whitespace-nowrap">
+            <Button variant="ghost" size="xs" onClick={() => setDetail(row)}>
+              详情
+            </Button>
+            <Button variant="ghost" size="xs" onClick={() => openEdit(row)}>
+              编辑
+            </Button>
+            <Button variant="ghost" size="xs" className="text-danger" onClick={() => remove(row)}>
+              删除
+            </Button>
+          </div>
+        ),
+      },
+    ];
+  }, [
+    categoryRows,
+    messageRows,
+    openEdit,
+    options.categories,
+    options.messages,
+    remove,
+    resolveTarget,
+    rowChannels,
+  ]);
+
+  columnsRef.current = columns;
+
+  const hasColumnQuery =
+    sorts.length > 0 ||
+    Object.keys(specColumnFilterParams(columnsRef.current, columnFilters)).length > 0;
+
+  /** 当前表格列转导出列：跳过操作列，优先取渲染文本再兜底原始字段（与 SpecTable 自动导出口径一致） */
+  const exportColumns = useMemo<AutoExportColumn<Row>[]>(
+    () =>
+      columns
+        .filter((column) => column.key !== 'actions' && String(column.title ?? '').trim() !== '操作')
+        .filter((column) => column.dataIndex != null || typeof column.render === 'function')
+        .map((column, index) => {
+          const key = String(
+            column.key ?? (Array.isArray(column.dataIndex) ? column.dataIndex.join('.') : column.dataIndex) ?? `col-${index}`,
+          );
+          return {
+            key,
+            label: typeof column.title === 'string' ? column.title : key,
+            read: (record: Row, rowIndex: number) => {
+              const value =
+                typeof column.dataIndex === 'string'
+                  ? (record as Record<string, unknown>)[column.dataIndex]
+                  : undefined;
+              if (column.render) {
+                const rendered = exportCellText(column.render(value, record, rowIndex));
+                if (rendered) return rendered;
+              }
+              return exportRawText(value);
+            },
+          };
+        }),
+    [columns],
+  );
+
+  const handleExportSelected = async (format: ExportFormat) => {
+    if (exporting) return;
+    const rows = selectedTargetRows();
+    if (rows.length === 0) return;
+    setExporting(format);
+    try {
+      const exported = await exportMatrixViaAdm(
+        exportFileTitle('msg-message-targets', '消息目标'),
+        exportColumns,
+        rows,
+        format,
+      );
+      toast.success(`已导出「${exported.filename}」`, `共 ${exported.rowCount} 行（已选）`);
+    } catch (reason) {
+      toast.error('导出失败', errorMessage(reason));
+    } finally {
+      setExporting(null);
     }
-    setEditing(row);
-    setDraft({
-      targetCategoryId: String(row.targetCategoryId ?? ''),
-      targetMode: targetModeOf(row.targetId, category),
-      targetId: String(row.targetId ?? ''),
-      conditions: parsed.rows,
-      channelIds: channelsByTarget.get(String(row.id)) ?? [],
-    });
-    setChannelsTouched(true);
-    setFormErrors({});
-    setFormOpen(true);
+  };
+
+  const describeTargetRow = useCallback(
+    (row: Row) => {
+      const targetId = String(row.targetId ?? '').trim();
+      const category = categoryRows.get(String(row.targetCategoryId));
+      const categoryName = category
+        ? categoryLabel(category)
+        : `未知类别 #${shortId(String(row.targetCategoryId ?? ''))}`;
+      return `${messageNameOf(row.messageId)} · ${categoryName}${targetId ? ` ${targetId}` : ''}`;
+    },
+    [categoryRows, messageNameOf],
+  );
+
+  const openBatchChannels = () => {
+    const rows = selectedTargetRows();
+    setBatchChannelError('');
+    setBatchChannelIds(commonChannelIds(rows.map((row) => channelIdsOf(row))));
+    setBatchChannelOpen(true);
+  };
+
+  const submitBatchChannels = async () => {
+    if (batchChannelSaving) return;
+    const rows = selectedTargetRows();
+    if (rows.length === 0) {
+      setBatchChannelOpen(false);
+      return;
+    }
+    if (batchChannelIds.length === 0) {
+      setBatchChannelError('请至少选择一个投递渠道');
+      return;
+    }
+    setBatchChannelSaving(true);
+    try {
+      const results = await Promise.allSettled(
+        rows.map((row) => targetApi.modify({ id: row.id, channelIds: batchChannelIds })),
+      );
+      const failures = rows.flatMap((row, index) => {
+        const result = results[index];
+        return result.status === 'rejected'
+          ? [{ key: String(row.id), label: describeTargetRow(row), reason: result.reason }]
+          : [];
+      });
+      const okCount = rows.length - failures.length;
+      if (failures.length === 0) {
+        toast.success(`已修改 ${okCount} 条目标的投递渠道`);
+      } else if (okCount === 0) {
+        toast.error('批量修改渠道失败', <BatchFailureList items={failures} />);
+      } else {
+        toast.info(
+          `部分修改成功：成功 ${okCount} 条，失败 ${failures.length} 条`,
+          <BatchFailureList items={failures} />,
+        );
+      }
+      setBatchChannelOpen(false);
+      clearTargetSelection();
+      reloadTargets();
+      void reloadOptions();
+    } finally {
+      setBatchChannelSaving(false);
+    }
+  };
+
+  const openBatchCopy = () => {
+    setBatchCopyMessageIds([]);
+    setBatchCopyError('');
+    setBatchCopyOpen(true);
+  };
+
+  const submitBatchCopy = async () => {
+    if (batchCopySaving) return;
+    const rows = selectedTargetRows();
+    if (rows.length === 0) {
+      setBatchCopyOpen(false);
+      return;
+    }
+    if (batchCopyMessageIds.length === 0) {
+      setBatchCopyError('请至少选择一条目标消息');
+      return;
+    }
+    const withChannels = rows.filter((row) => channelIdsOf(row).length > 0);
+    const noChannelCount = rows.length - withChannels.length;
+    const existingKeys = new Set(
+      options.targets.map((row) =>
+        targetRuleKey(row.messageId, row.targetCategoryId, row.targetId, row.matchLabels),
+      ),
+    );
+    const tasks: { row: Row; messageId: string }[] = [];
+    let duplicateCount = 0;
+    for (const row of withChannels) {
+      for (const messageId of batchCopyMessageIds) {
+        const key = targetRuleKey(messageId, row.targetCategoryId, row.targetId, row.matchLabels);
+        if (existingKeys.has(key)) {
+          duplicateCount += 1;
+          continue;
+        }
+        existingKeys.add(key);
+        tasks.push({ row, messageId });
+      }
+    }
+    if (tasks.length === 0) {
+      const parts: string[] = [];
+      if (duplicateCount > 0) parts.push(`已存在 ${duplicateCount} 条`);
+      if (noChannelCount > 0) parts.push(`未绑定渠道 ${noChannelCount} 条`);
+      setBatchCopyError(`没有可复制的目标${parts.length ? `（${parts.join('，')}）` : ''}`);
+      return;
+    }
+    setBatchCopySaving(true);
+    try {
+      const results = await Promise.allSettled(
+        tasks.map(({ row, messageId }) =>
+          targetApi.add({
+            messageId,
+            targetCategoryId: row.targetCategoryId,
+            targetId: String(row.targetId ?? ''),
+            matchLabels: String(row.matchLabels ?? ''),
+            channelIds: channelIdsOf(row),
+          }),
+        ),
+      );
+      const failures = tasks.flatMap(({ row, messageId }, index) => {
+        const result = results[index];
+        return result.status === 'rejected'
+          ? [
+              {
+                key: `${String(row.id)}-${messageId}`,
+                label: `${describeTargetRow(row)} → ${messageNameOf(messageId)}`,
+                reason: result.reason,
+              },
+            ]
+          : [];
+      });
+      const okCount = tasks.length - failures.length;
+      const skipped: string[] = [];
+      if (duplicateCount > 0) skipped.push(`已存在跳过 ${duplicateCount} 条`);
+      if (noChannelCount > 0) skipped.push(`未绑定渠道跳过 ${noChannelCount} 条`);
+      if (failures.length === 0) {
+        toast.success(`已复制 ${okCount} 条目标`, skipped.length ? skipped.join('；') : undefined);
+      } else if (okCount === 0) {
+        toast.error(
+          '批量复制失败',
+          <span className="block space-y-0.5">
+            {skipped.length ? <span className="block">{skipped.join('；')}</span> : null}
+            <BatchFailureList items={failures} />
+          </span>,
+        );
+      } else {
+        toast.info(
+          `部分复制成功：成功 ${okCount} 条，失败 ${failures.length} 条`,
+          <span className="block space-y-0.5">
+            {skipped.length ? <span className="block">{skipped.join('；')}</span> : null}
+            <BatchFailureList items={failures} />
+          </span>,
+        );
+      }
+      setBatchCopyOpen(false);
+      clearTargetSelection();
+      reloadTargets();
+      void reloadOptions();
+    } finally {
+      setBatchCopySaving(false);
+    }
+  };
+
+  const openBatchDelete = () => {
+    setBatchDeletePassword('');
+    setBatchDeleteError('');
+    setBatchDeleteOpen(true);
+  };
+
+  const submitBatchDelete = async () => {
+    if (batchDeleting) return;
+    const rows = selectedTargetRows();
+    if (rows.length === 0) {
+      setBatchDeleteOpen(false);
+      return;
+    }
+    if (!batchDeletePassword.trim()) {
+      setBatchDeleteError('请输入审核口令');
+      return;
+    }
+    setBatchDeleting(true);
+    setBatchDeleteError('');
+    try {
+      try {
+        await verifyAuditPassword(batchDeletePassword);
+      } catch (reason) {
+        setBatchDeleteError(errorMessage(reason));
+        return;
+      }
+      const results = await Promise.allSettled(rows.map((row) => targetApi.remove(row.id)));
+      const failures = rows.flatMap((row, index) => {
+        const result = results[index];
+        return result.status === 'rejected'
+          ? [{ key: String(row.id), label: describeTargetRow(row), reason: result.reason }]
+          : [];
+      });
+      const okCount = rows.length - failures.length;
+      if (failures.length === 0) {
+        toast.success(`已删除 ${okCount} 条目标`);
+      } else if (okCount === 0) {
+        toast.error('批量删除失败', <BatchFailureList items={failures} />);
+      } else {
+        toast.info(
+          `部分删除成功：成功 ${okCount} 条，失败 ${failures.length} 条`,
+          <BatchFailureList items={failures} />,
+        );
+      }
+      setBatchDeleteOpen(false);
+      clearTargetSelection();
+      setDetail(null);
+      reloadTargets();
+      void reloadOptions();
+    } finally {
+      setBatchDeleting(false);
+    }
   };
 
   const changeCategory = (categoryId: string) => {
@@ -558,6 +1280,14 @@ export default function MessageTargetPage() {
     setFormErrors((previous) => ({ ...previous, channels: undefined }));
   };
 
+  const changeMessageIds = (messageIds: string[]) => {
+    setDraft((previous) => ({
+      ...previous,
+      messageIds: editing ? messageIds.slice(0, 1) : messageIds,
+    }));
+    setFormErrors((previous) => ({ ...previous, messages: undefined }));
+  };
+
   const changeCondition = (index: number, patch: Partial<ConditionRow>) => {
     setDraft((previous) => ({
       ...previous,
@@ -584,8 +1314,11 @@ export default function MessageTargetPage() {
   };
 
   const submit = async () => {
-    if (!selectedMessage || saving) return;
+    if (saving) return;
     const nextErrors: FormErrors = {};
+    if (draft.messageIds.length === 0) {
+      nextErrors.messages = editing ? '请选择所属消息' : '请至少选择一条所属消息';
+    }
     if (!draft.targetCategoryId) {
       nextErrors.category = '请选择目标类别';
     } else if (!draftCategory) {
@@ -606,22 +1339,49 @@ export default function MessageTargetPage() {
     setFormErrors(nextErrors);
     if (!built.ok || Object.values(nextErrors).some(Boolean)) return;
 
-    const body: Record<string, unknown> = {
-      messageId: String(selectedMessage.id),
+    const base: Record<string, unknown> = {
       targetCategoryId: draft.targetCategoryId,
       targetId: draft.targetMode === 'pick' ? draft.targetId.trim() : '',
       matchLabels: built.matchLabels,
       channelIds: draft.channelIds,
     };
-    if (editing) body.id = editing.id;
     setSaving(true);
     try {
       if (editing) {
-        await targetApi.modify(body);
+        await targetApi.modify({
+          ...base,
+          id: editing.id,
+          messageId: draft.messageIds[0],
+        });
         toast.success('修改成功');
       } else {
-        await targetApi.add(body);
-        toast.success('新增成功');
+        const messageIds = draft.messageIds;
+        const results = await Promise.allSettled(
+          messageIds.map((messageId) => targetApi.add({ ...base, messageId })),
+        );
+        const failures = messageIds.flatMap((messageId, index) => {
+          const result = results[index];
+          return result.status === 'rejected'
+            ? [
+                {
+                  key: messageId,
+                  label: messageNameOf(messageId),
+                  reason: result.reason,
+                },
+              ]
+            : [];
+        });
+        const okCount = messageIds.length - failures.length;
+        if (failures.length === 0) {
+          toast.success('新增成功', `已为 ${okCount} 条消息新增该目标`);
+        } else if (okCount === 0) {
+          toast.error('新增失败', <BatchFailureList items={failures} />);
+        } else {
+          toast.info(
+            `部分新增成功：成功 ${okCount} 条，失败 ${failures.length} 条`,
+            <BatchFailureList items={failures} />,
+          );
+        }
       }
       setFormOpen(false);
       setDetail(null);
@@ -632,12 +1392,6 @@ export default function MessageTargetPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const remove = (row: Row) => {
-    setDeleteTarget(row);
-    setAuditPassword('');
-    setAuditError('');
   };
 
   const confirmDelete = async () => {
@@ -660,122 +1414,43 @@ export default function MessageTargetPage() {
     }
   };
 
-  const renderTargetCard = (row: Row, index: number) => {
-    const target = resolveTarget(row);
-    const parsed = parseConditions(row.matchLabels);
-    const conditions = parsed.rows;
-    const channelItems = rowChannels(row);
-    return (
-      <article
-        key={String(row.id)}
-        aria-label={`目标 ${index + 1}`}
-        className="rounded-xl border border-line bg-surface px-3.5 py-3"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="accent">{target.categoryName}</Badge>
-              {target.mono ? (
-                <span className="break-all font-mono text-[12.5px] font-medium text-ink">
-                  {target.name}
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    'break-all text-[13px] font-medium',
-                    target.missing ? 'text-warn' : 'text-ink',
-                  )}
-                >
-                  {target.name}
-                </span>
-              )}
-              {target.mode === 'label' ? <Badge tone="info">动态</Badge> : null}
-              {target.detail ? (
-                <span className="font-mono text-[11px] text-muted">{target.detail}</span>
-              ) : null}
-              {target.missing ? <Badge tone="warn">未找到</Badge> : null}
-              {target.disabled ? <Badge tone="warn">对象已停用</Badge> : null}
-            </div>
-
-            <dl className="mt-2 grid grid-cols-[56px_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 text-[12px]">
-              <dt className="pt-0.5 text-muted">生效条件</dt>
-              <dd className="min-w-0 text-ink-soft">
-                {parsed.invalid ? (
-                  <span className="text-danger">条件格式异常，请编辑后重新保存</span>
-                ) : conditions.length === 0 ? (
-                  <span className="text-muted">始终生效（不限消息标签）</span>
-                ) : (
-                  <div className="flex flex-wrap gap-1">
-                    {conditions.map((condition, conditionIndex) => (
-                      <ConditionChip
-                        key={`${condition.key ?? ''}-${conditionIndex}`}
-                        desc={describeCondition(condition, options.messages)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </dd>
-              <dt className="pt-0.5 text-muted">投递渠道</dt>
-              <dd className="min-w-0 text-ink-soft">
-                {channelItems.length === 0 ? (
-                  <span className="text-danger">未绑定渠道（不会投递）</span>
-                ) : (
-                  <div className="flex flex-wrap gap-1">
-                    {channelItems.map((item) => (
-                      <ChannelChip key={item.id} item={item} />
-                    ))}
-                  </div>
-                )}
-              </dd>
-            </dl>
-          </div>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<Eye className="size-3.5" />}
-              onClick={() => setDetail(row)}
-            >
-              详情
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<Pencil className="size-3.5" />}
-              onClick={() => openEdit(row)}
-            >
-              编辑
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              className="text-danger"
-              icon={<Trash2 className="size-3.5" />}
-              onClick={() => remove(row)}
-            >
-              删除
-            </Button>
-          </div>
-        </div>
-      </article>
-    );
-  };
-
   const detailCategory = detail ? categoryRows.get(String(detail.targetCategoryId)) : undefined;
   const detailResolved = detail ? resolveTarget(detail) : undefined;
   const detailConditions = detail ? parseConditions(detail.matchLabels) : undefined;
   const detailChannels = detail ? rowChannels(detail) : [];
 
-  const selectedName = selectedMessage
-    ? String(selectedMessage.name || selectedMessage.eventCode || shortId(String(selectedMessage.id)))
-    : '';
-  const selectedEventCode = selectedMessage ? String(selectedMessage.eventCode ?? '') : '';
-  const selectedSourceName = selectedMessage
-    ? sourceLabels.get(String(selectedMessage.eventSourceId)) ?? ''
-    : '';
-  const selectedCount = selectedMessageId
-    ? targetCountByMessage.get(selectedMessageId) ?? 0
-    : 0;
+  const batchBar =
+    selectedKeys.length > 0 ? (
+      <div className="mr-1 flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 text-[12px] text-accent-strong">
+          <span className="whitespace-nowrap">
+            已选 <b className="tnum">{selectedKeys.length}</b> 条
+          </span>
+          <Button size="xs" variant="ghost" onClick={openBatchChannels}>
+            改渠道
+          </Button>
+          <Button size="xs" variant="ghost" onClick={openBatchCopy}>
+            复制到消息
+          </Button>
+          <Button size="xs" variant="ghost" className="text-danger" onClick={openBatchDelete}>
+            删除
+          </Button>
+          <ExportMenu
+            label="导出所选"
+            onExport={(format) => void handleExportSelected(format)}
+            exporting={exporting}
+          />
+          <button
+            type="button"
+            onClick={clearTargetSelection}
+            className="rounded px-1 text-[12px] text-muted transition-colors hover:bg-surface hover:text-ink"
+            title="清空已选"
+          >
+            清空
+          </button>
+        </div>
+      </div>
+    ) : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -801,7 +1476,7 @@ export default function MessageTargetPage() {
             <div className="flex shrink-0 items-baseline justify-between gap-2 px-3 pt-3">
               <span className="text-[13px] font-medium text-ink">消息</span>
               <span className="text-[11.5px] text-muted">
-                {optionsLoading ? '加载中…' : `${visibleMessages.length} 条`}
+                {optionsLoading ? '加载中…' : `共 ${visibleMessages.length} 条`}
               </span>
             </div>
             <div className="shrink-0 px-3 py-2">
@@ -817,7 +1492,38 @@ export default function MessageTargetPage() {
                 ariaLabel="搜索消息名称或事件编码"
               />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 pb-2.5 text-[11.5px] text-muted">
+              {visibleMessages.length > 0 ? (
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    ref={(node) => {
+                      if (node) node.indeterminate = someVisibleSelected && !allVisibleSelected;
+                    }}
+                    onChange={(event) => toggleVisibleMessages(event.target.checked)}
+                    className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+                  />
+                  全选当前 {visibleMessages.length} 条
+                </label>
+              ) : (
+                <span>—</span>
+              )}
+              {selectedMessageIds.length > 0 ? (
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  已选 <b className="tnum text-accent-strong">{selectedMessageIds.length}</b> 条
+                  <button
+                    type="button"
+                    onClick={() => setMessageSelection([])}
+                    className="rounded px-1 transition-colors hover:bg-sunken hover:text-ink"
+                    title="清空已选消息"
+                  >
+                    清空
+                  </button>
+                </span>
+              ) : null}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1">
               {optionsLoading ? (
                 <LoadingBlock label="加载消息…" />
               ) : visibleMessages.length === 0 ? (
@@ -826,56 +1532,61 @@ export default function MessageTargetPage() {
                 <div className="flex flex-col gap-0.5">
                   {visibleMessages.map((message) => {
                     const id = String(message.id);
-                    const active = id === selectedMessageId;
+                    const active = selectedIdSet.has(id);
                     const count = targetCountByMessage.get(id) ?? 0;
                     const sourceName = sourceLabels.get(String(message.eventSourceId));
                     return (
-                      <button
+                      <label
                         key={id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setSelectedMessageId(id)}
                         className={cn(
-                          'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
+                          'flex w-full cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 transition-colors',
                           active
                             ? 'border-accent/30 bg-accent-soft'
                             : 'border-transparent hover:bg-sunken',
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={cn(
-                              'truncate text-[12.5px] font-medium',
-                              active ? 'text-accent-strong' : 'text-ink',
-                            )}
-                          >
-                            {String(message.name || message.eventCode || shortId(id))}
-                          </span>
-                          <span
-                            className={cn(
-                              'shrink-0 text-[11px]',
-                              count > 0 ? 'text-muted' : 'text-warn',
-                            )}
-                          >
-                            {count > 0 ? `${count} 个目标` : '未配置'}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex min-w-0 items-center gap-1.5">
-                          {!activeSourceId && sourceName ? (
-                            <span className="shrink-0 rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-muted">
-                              {sourceName}
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={() => toggleMessage(id)}
+                          className="mt-0.5 size-3.5 shrink-0 accent-[var(--color-accent)]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'truncate text-[12.5px] font-medium',
+                                active ? 'text-accent-strong' : 'text-ink',
+                              )}
+                            >
+                              {String(message.name || message.eventCode || shortId(id))}
                             </span>
-                          ) : null}
-                          <span className="truncate font-mono text-[10.5px] leading-none text-muted">
-                            {String(message.eventCode ?? '')}
-                          </span>
-                          {message.enabled === false ? (
-                            <span className="shrink-0 text-[10.5px] leading-none text-warn">
-                              已停用
+                            <span
+                              className={cn(
+                                'shrink-0 text-[11px]',
+                                count > 0 ? 'text-muted' : 'text-warn',
+                              )}
+                            >
+                              {count > 0 ? `${count} 个目标` : '未配置'}
                             </span>
-                          ) : null}
-                        </div>
-                      </button>
+                          </span>
+                          <span className="mt-1 flex min-w-0 items-center gap-1.5">
+                            {!activeSourceId && sourceName ? (
+                              <span className="shrink-0 rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-muted">
+                                {sourceName}
+                              </span>
+                            ) : null}
+                            <span className="truncate font-mono text-[10.5px] leading-none text-muted">
+                              {String(message.eventCode ?? '')}
+                            </span>
+                            {message.enabled === false ? (
+                              <span className="shrink-0 text-[10.5px] leading-none text-warn">
+                                已停用
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                      </label>
                     );
                   })}
                 </div>
@@ -885,34 +1596,52 @@ export default function MessageTargetPage() {
         }
         second={
           <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface">
-            {selectedMessage ? (
+            {selectedMessageIds.length > 0 ? (
               <>
                 <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-[15px] font-semibold text-ink">{selectedName}</h2>
-                      {selectedSourceName ? <Badge tone="neutral">{selectedSourceName}</Badge> : null}
-                      {selectedMessage.enabled === false ? <Badge tone="warn">消息已停用</Badge> : null}
+                      <h2 className="text-[15px] font-semibold text-ink">接收目标</h2>
+                      <Badge tone="neutral">已选 {selectedMessageIds.length} 条消息</Badge>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
-                      <span className="break-all font-mono">{selectedEventCode}</span>
-                      {selectedEventCode ? (
-                        <CopyButton value={selectedEventCode} label="复制事件编码" />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {selectedMessages.slice(0, 6).map((message) => {
+                        const id = String(message.id);
+                        const name = messageNameOf(id);
+                        const code = String(message.eventCode ?? '');
+                        return (
+                          <span
+                            key={id}
+                            title={code ? `${name}（${code}）` : name}
+                            className="inline-flex max-w-[240px] items-center gap-1 rounded-full border border-line bg-sunken py-0.5 pl-2 pr-1 text-[11.5px] text-ink-soft"
+                          >
+                            <span className="truncate">{name}</span>
+                            <button
+                              type="button"
+                              aria-label={`取消选择 ${name}`}
+                              title="从已选消息中移除"
+                              onClick={() => toggleMessage(id)}
+                              className="grid size-4 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                      {selectedMessages.length > 6 ? (
+                        <span
+                          className="text-[11.5px] text-muted"
+                          title={selectedMessages
+                            .slice(6)
+                            .map((message) => messageNameOf(message.id))
+                            .join('、')}
+                        >
+                          其余 {selectedMessages.length - 6} 条
+                        </span>
                       ) : null}
-                      <span>·</span>
-                      <span>{loading ? '加载中…' : `${selectedCount} 个目标`}</span>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      icon={<RotateCcw className="size-3.5" />}
-                      onClick={reloadTargets}
-                      loading={loading}
-                    >
-                      刷新
-                    </Button>
                     <Button
                       variant="primary"
                       size="sm"
@@ -923,33 +1652,69 @@ export default function MessageTargetPage() {
                     </Button>
                   </div>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-                  {error ? (
-                    <ErrorBlock error={error} onRetry={reloadTargets} title="消息目标读取失败" />
-                  ) : loading ? (
-                    <LoadingBlock label="加载消息目标…" />
-                  ) : data.list.length === 0 ? (
-                    <EmptyState
-                      title="这条消息还没有配置接收目标"
-                      description="没有目标时，这条消息不会投递给任何人。点击右上角「新增目标」开始配置。"
-                    />
-                  ) : (
-                    <div className="flex flex-col gap-2.5">
-                      {data.list.map((row, index) => renderTargetCard(row, index))}
-                    </div>
-                  )}
-                  {data.total > pageSize ? (
-                    <div className="mt-3 overflow-hidden rounded-lg border border-line">
-                      <Pagination
-                        page={pageNum}
-                        size={pageSize}
-                        total={data.total}
-                        onPage={setPageNum}
-                        onSizeChange={setPageSize}
-                        sizeOptions={[10, 20, 50]}
+                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
+                  <SpecTable<Row>
+                    pageKey="msg-message-targets"
+                    rowKey="id"
+                    columns={columns}
+                    dataSource={data.list}
+                    loading={loading}
+                    onReload={reloadTargets}
+                    refreshing={loading}
+                    sorts={sorts}
+                    onSortsChange={handleSortsChange}
+                    columnFilters={columnFilters}
+                    onColumnFiltersChange={handleColumnFiltersChange}
+                    toolbarLeft={
+                      <ResetFiltersButton
+                        onReset={resetColumnQuery}
+                        disabled={!hasColumnQuery}
+                        label="重置列筛选与排序"
                       />
-                    </div>
-                  ) : null}
+                    }
+                    toolbarRight={batchBar}
+                    rowSelection={{
+                      type: 'checkbox',
+                      selectedRowKeys: selectedKeys,
+                      onChange: (keys, rows) => {
+                        const nextKeys = keys.map(String);
+                        const nextSet = new Set(nextKeys);
+                        for (const row of rows) {
+                          const id = String(row.id);
+                          if (nextSet.has(id)) selectedRowsRef.current.set(id, row);
+                        }
+                        for (const key of Array.from(selectedRowsRef.current.keys())) {
+                          if (!nextSet.has(key)) selectedRowsRef.current.delete(key);
+                        }
+                        setSelectedKeys(nextKeys);
+                      },
+                    }}
+                    pagination={{
+                      current: pageNum,
+                      pageSize,
+                      total: data.total,
+                      showSizeChanger: true,
+                      showTotal: (total) => `共 ${total} 条`,
+                      onChange: (page, size) => {
+                        if (size !== pageSize) {
+                          setPageSize(size);
+                          return;
+                        }
+                        setPageNum(page);
+                      },
+                    }}
+                    minWidth={1080}
+                    locale={{
+                      emptyText: error ? (
+                        <ErrorBlock error={error} onRetry={reloadTargets} title="消息目标读取失败" />
+                      ) : (
+                        <EmptyState
+                          title="所选消息还没有配置接收目标"
+                          description="没有目标时，这些消息不会投递给任何人。点击右上角「新增目标」开始配置。"
+                        />
+                      ),
+                    }}
+                  />
                 </div>
               </>
             ) : (
@@ -960,14 +1725,14 @@ export default function MessageTargetPage() {
                       ? '正在加载消息…'
                       : visibleMessages.length === 0
                         ? '没有匹配的消息'
-                        : '请选择一条消息'
+                        : '请先在左侧选择消息'
                   }
                   description={
                     optionsLoading
                       ? undefined
                       : visibleMessages.length === 0
                         ? '调整左侧来源页签或搜索关键字后再试。'
-                        : '在左侧选择一条消息，查看并配置它的接收目标。'
+                        : '勾选一条或多条消息，右侧会汇总显示这些消息配置的接收目标；未选择消息时不展示目标列表。'
                   }
                 />
               </div>
@@ -988,13 +1753,19 @@ export default function MessageTargetPage() {
         destroyOnHidden
       >
         <div className="flex flex-col gap-4">
-          {selectedMessage ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line bg-sunken px-3 py-2">
-              <span className="text-[12px] text-muted">所属消息</span>
-              <span className="text-[13px] font-medium text-ink">{selectedName}</span>
-              <span className="break-all font-mono text-[11.5px] text-muted">{selectedEventCode}</span>
-            </div>
-          ) : null}
+          <Field label="所属消息" required error={formErrors.messages}>
+            <MessagePicker
+              messages={options.messages}
+              value={draft.messageIds}
+              onChange={changeMessageIds}
+              multiple={!editing}
+            />
+            <p className="mt-1 text-[11.5px] leading-4 text-muted">
+              {editing
+                ? '可把这条目标改归属到另一条消息。'
+                : '可多选；保存后会为每条选中的消息各新增一条相同配置的目标，已存在相同目标的消息会新增失败并提示。'}
+            </p>
+          </Field>
 
           <Field label="目标类别" required error={formErrors.category}>
             <Select
@@ -1180,6 +1951,84 @@ export default function MessageTargetPage() {
             onChange={setAuditPassword}
             error={auditError || undefined}
             disabled={deleting}
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={batchChannelOpen}
+        title="批量修改投递渠道"
+        onCancel={() => setBatchChannelOpen(false)}
+        onOk={() => void submitBatchChannels()}
+        okText="确认修改"
+        cancelText="取消"
+        confirmLoading={batchChannelSaving}
+        width={600}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-[12px] leading-5 text-ink-soft">
+            将把所选 {selectedKeys.length} 条目标的投递渠道统一覆盖为下面勾选的渠道；原有渠道绑定会被替换。
+          </p>
+          <Field label="投递渠道" required error={batchChannelError || undefined}>
+            <ChannelPicker
+              channels={options.channels}
+              value={batchChannelIds}
+              onChange={(next) => {
+                setBatchChannelIds(next);
+                setBatchChannelError('');
+              }}
+            />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={batchCopyOpen}
+        title="复制目标到其他消息"
+        onCancel={() => setBatchCopyOpen(false)}
+        onOk={() => void submitBatchCopy()}
+        okText="确认复制"
+        cancelText="取消"
+        confirmLoading={batchCopySaving}
+        width={640}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-[12px] leading-5 text-ink-soft">
+            将把所选的 {selectedKeys.length} 条目标（含目标对象、生效条件与投递渠道）复制到下面勾选的消息；同一条消息下已存在相同目标时会跳过。
+          </p>
+          <Field label="目标消息" required error={batchCopyError || undefined}>
+            <MessagePicker
+              messages={options.messages}
+              value={batchCopyMessageIds}
+              onChange={(next) => {
+                setBatchCopyMessageIds(next);
+                setBatchCopyError('');
+              }}
+            />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={batchDeleteOpen}
+        title="批量删除消息目标？"
+        onCancel={() => setBatchDeleteOpen(false)}
+        onOk={() => void submitBatchDelete()}
+        okText="确认删除"
+        cancelText="取消"
+        confirmLoading={batchDeleting}
+        width={520}
+        okButtonProps={{ danger: true }}
+      >
+        <div className="space-y-3">
+          <p className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            将删除所选的 {selectedKeys.length} 条目标及其渠道绑定，消息本身不受影响。删除需要审核口令。
+          </p>
+          <AuditPasswordField
+            value={batchDeletePassword}
+            onChange={setBatchDeletePassword}
+            error={batchDeleteError || undefined}
+            disabled={batchDeleting}
           />
         </div>
       </Modal>

@@ -233,3 +233,45 @@ export function conditionValuePlaceholder(key: string | undefined): string {
   const def = CONDITION_KEY_DEFS.find((item) => item.key === String(key ?? '').trim());
   return def?.placeholder ?? '条件取值';
 }
+
+/** 左部消息多选：切换单条消息的选中态（不改入参）。 */
+export function toggleMessageSelection(current: readonly string[], id: string): string[] {
+  return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+}
+
+/**
+ * 按选中消息拼 `search/page` 的 Bean Searcher 入参：`message_id-op=il` +
+ * `message_id-0…N`。空选择不返回任何条件（调用方不应在这种情况下发查询，
+ * 否则会退化成「全部消息的目标」）。
+ */
+export function messageScopeParams(messageIds: readonly string[]): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (messageIds.length === 0) return params;
+  params['message_id-op'] = 'il';
+  messageIds.forEach((id, index) => {
+    params[`message_id-${index}`] = String(id);
+  });
+  return params;
+}
+
+/** 一条目标的唯一键：消息 + 目标类别 + 目标标识 + 生效条件（与表上唯一索引同口径）。 */
+export function targetRuleKey(
+  messageId: unknown,
+  targetCategoryId: unknown,
+  targetId: unknown,
+  matchLabels: unknown,
+): string {
+  return [String(messageId), String(targetCategoryId), String(targetId ?? ''), String(matchLabels ?? '')].join(
+    '\u001f',
+  );
+}
+
+/** 多行已选目标的渠道集合完全一致时返回这组渠道，否则返回空（批量改渠道不预填）。 */
+export function commonChannelIds(channelIdsByTarget: readonly (readonly string[])[]): string[] {
+  if (channelIdsByTarget.length === 0) return [];
+  const signatures = channelIdsByTarget.map((ids) =>
+    [...new Set(ids.map(String))].sort().join(','),
+  );
+  if (!signatures.every((signature) => signature === signatures[0])) return [];
+  return [...new Set(channelIdsByTarget[0].map(String))];
+}
