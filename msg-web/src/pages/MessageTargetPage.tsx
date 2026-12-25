@@ -11,7 +11,7 @@ import type { PageQuery } from "@/lib/api-types";
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, RotateCcw, Search } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import { useToast } from '@/components/ui/overlay';
 import { AuditPasswordField, verifyAuditPassword } from '@/components/ui/audit-password';
 import { Form } from '@/components/ui/form';
@@ -37,6 +37,7 @@ import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
 import { FieldTip } from '../components/FieldTip';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
+import { SearchInput } from '../components/ui/primitives';
 import { orderByParam } from '../lib/table-sort';
 import type { ColumnFilterValues } from '../components/crud/column-filter';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -333,7 +334,7 @@ export default function MessageTargetPage() {
     });
   };
 
-  /** 选择类控件与输入框清空立即重查；文本输入仍走回车/查询按钮。 */
+  /** 选择类控件立即重查；文本输入输入即查（350ms 防抖，回车立即），清空立即重查。 */
   const commitFilters = (patch: Partial<typeof draft>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
@@ -627,19 +628,15 @@ export default function MessageTargetPage() {
             value={draft.targetCategoryId}
             onChange={(value) => commitFilters({ targetCategoryId: value })}
           />
-          <Input
-            allowClear
-            className="msg-filter-control"
-            style={{ width: 180 }}
+          <SearchInput
+            className="w-[180px]"
+            ariaLabel="按目标标识筛选"
             placeholder="目标标识"
-            value={draft.targetId}
-            onChange={(event) => setDraft((prev) => ({ ...prev, targetId: event.target.value }))}
-            onClear={() => commitFilters({ targetId: '' })}
-            onPressEnter={() => applyFilters(draft)}
+            value={draft.targetId ?? ''}
+            onChange={(next) => setDraft((prev) => ({ ...prev, targetId: next }))}
+            onEnter={(value) => commitFilters({ targetId: value ?? draft.targetId ?? '' })}
+            onEscape={() => commitFilters({ targetId: '' })}
           />
-          <Button type="primary" icon={<Search size={14} />} onClick={() => applyFilters(draft)}>
-            查询
-          </Button>
           <Button icon={<RotateCcw size={14} />} onClick={resetFilters}>
             重置
           </Button>
