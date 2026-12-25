@@ -16,6 +16,7 @@
 
 import type { DirectoryKind } from '../api/directory';
 import type { Row } from '../api/types';
+import { keywordMatcher } from '../lib/keyword';
 
 /** 目标标识的三种取值方式 */
 export type TargetMode = 'pick' | 'all' | 'label';
@@ -274,4 +275,60 @@ export function commonChannelIds(channelIdsByTarget: readonly (readonly string[]
   );
   if (!signatures.every((signature) => signature === signatures[0])) return [];
   return [...new Set(channelIdsByTarget[0].map(String))];
+}
+
+/** 消息分类字典的展示顺序：普通消息、报警、遥测、遥控；其余新建分类按名称排在后面。 */
+const MESSAGE_CATEGORY_ORDER = ['normal', 'alarm', 'telemetry', 'locator_card'];
+
+/** 消息分类下拉顺序：固定四类按约定顺序排前，未知分类按名称排后。 */
+export function sortMessageCategories(categories: readonly Row[]): Row[] {
+  const rank = new Map(MESSAGE_CATEGORY_ORDER.map((code, index) => [code, index]));
+  return [...categories].sort((left, right) => {
+    const leftRank = rank.get(String(left.code ?? '')) ?? MESSAGE_CATEGORY_ORDER.length;
+    const rightRank = rank.get(String(right.code ?? '')) ?? MESSAGE_CATEGORY_ORDER.length;
+    if (leftRank !== rightRank) return leftRank - rightRank;
+    return String(left.name || left.code || left.id || '').localeCompare(
+      String(right.name || right.code || right.id || ''),
+    );
+  });
+}
+
+/** 消息分类展示名。 */
+export function messageCategoryLabel(category: Row | undefined): string {
+  if (!category) return '未分类';
+  return String(category.name || category.code || category.id || '未分类');
+}
+
+export type MessageCategoryTone = 'neutral' | 'danger' | 'info' | 'violet';
+
+/** 消息分类的标识色：报警红、遥测蓝、遥控紫、普通消息灰。 */
+export function messageCategoryTone(code: unknown): MessageCategoryTone {
+  switch (String(code ?? '').trim()) {
+    case 'alarm':
+      return 'danger';
+    case 'telemetry':
+      return 'info';
+    case 'locator_card':
+      return 'violet';
+    default:
+      return 'neutral';
+  }
+}
+
+/**
+ * 左部消息列表过滤：来源 + 消息分类 + 关键字（名称/事件编码），按事件编码排序。
+ * 关键字与来源沿用原来的本地过滤口径；分类为空表示全部分类。
+ */
+export function filterMessageList(
+  messages: readonly Row[],
+  filter: { sourceId?: string; categoryId?: string; keyword?: string },
+): Row[] {
+  const matches = keywordMatcher(filter.keyword ?? '');
+  const sourceId = String(filter.sourceId ?? '');
+  const categoryId = String(filter.categoryId ?? '');
+  return messages
+    .filter((row) => !sourceId || String(row.eventSourceId) === sourceId)
+    .filter((row) => !categoryId || String(row.categoryId) === categoryId)
+    .sort((left, right) => String(left.eventCode ?? '').localeCompare(String(right.eventCode ?? '')))
+    .filter((row) => matches(`${String(row.name ?? '')}\n${String(row.eventCode ?? '')}`));
 }

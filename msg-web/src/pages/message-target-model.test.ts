@@ -6,9 +6,13 @@ import {
   conditionValueOptions,
   defaultTargetMode,
   describeCondition,
+  filterMessageList,
+  messageCategoryLabel,
+  messageCategoryTone,
   messageScopeParams,
   modesForCategory,
   parseConditions,
+  sortMessageCategories,
   splitTargetKeys,
   targetModeOf,
   targetRuleKey,
@@ -151,5 +155,55 @@ describe('左部消息多选与范围参数', () => {
     expect(commonChannelIds([['1'], ['1', '2']])).toEqual([]);
     expect(commonChannelIds([[], []])).toEqual([]);
     expect(commonChannelIds([])).toEqual([]);
+  });
+});
+
+describe('左部消息分类展示与过滤', () => {
+  const categories = [
+    { id: '3', code: 'locator_card', name: '遥控' },
+    { id: '1060', code: 'telemetry', name: '遥测' },
+    { id: '9', code: 'custom', name: '自定义' },
+    { id: '2', code: 'alarm', name: '报警' },
+    { id: '1', code: 'normal', name: '普通消息' },
+  ] as Row[];
+
+  it('消息分类按普通消息/报警/遥测/遥控排序，未知分类按名称排后且不改入参', () => {
+    const sorted = sortMessageCategories(categories);
+    expect(sorted.map((row) => row.code)).toEqual([
+      'normal',
+      'alarm',
+      'telemetry',
+      'locator_card',
+      'custom',
+    ]);
+    expect(categories.map((row) => row.code)[0]).toBe('locator_card');
+  });
+
+  it('分类展示名与标识色', () => {
+    expect(messageCategoryLabel(categories[1])).toBe('遥测');
+    expect(messageCategoryLabel({ id: '7', name: '' } as Row)).toBe('7');
+    expect(messageCategoryLabel(undefined)).toBe('未分类');
+    expect(messageCategoryTone('normal')).toBe('neutral');
+    expect(messageCategoryTone('alarm')).toBe('danger');
+    expect(messageCategoryTone('telemetry')).toBe('info');
+    expect(messageCategoryTone('locator_card')).toBe('violet');
+    expect(messageCategoryTone('custom')).toBe('neutral');
+  });
+
+  it('消息列表过滤：来源、分类、关键字叠加生效，并按事件编码排序', () => {
+    const messages = [
+      { id: '1', eventSourceId: '1', categoryId: '2', eventCode: 'alarm.b', name: '禁入报警' },
+      { id: '2', eventSourceId: '1', categoryId: '1', eventCode: 'normal.a', name: '系统公告' },
+      { id: '3', eventSourceId: '2', categoryId: '2', eventCode: 'alarm.a', name: '滞留报警' },
+      { id: '4', eventSourceId: '1', categoryId: '1060', eventCode: 'telemetry.x', name: '电量遥测' },
+    ] as Row[];
+    const ids = (rows: Row[]) => rows.map((row) => row.id);
+    expect(ids(filterMessageList(messages, {}))).toEqual(['3', '1', '2', '4']);
+    expect(ids(filterMessageList(messages, { categoryId: '2' }))).toEqual(['3', '1']);
+    expect(ids(filterMessageList(messages, { categoryId: '2', sourceId: '1' }))).toEqual(['1']);
+    expect(ids(filterMessageList(messages, { categoryId: '1060' }))).toEqual(['4']);
+    expect(ids(filterMessageList(messages, { categoryId: '2', keyword: '滞留' }))).toEqual(['3']);
+    expect(ids(filterMessageList(messages, { keyword: 'alarm' }))).toEqual(['3', '1']);
+    expect(filterMessageList(messages, { categoryId: '3' })).toEqual([]);
   });
 });

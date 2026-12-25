@@ -1,7 +1,7 @@
 /**
  * # 消息目标（消息多选 + 标准表格）
  *
- * 左栏是消息列表（来源页签 + 关键字搜索 + 多选）：勾选一条或多条消息，勾选结果就是右栏的
+ * 左栏是消息列表（来源页签 + 关键字搜索 + 消息分类过滤 + 多选）：勾选一条或多条消息，勾选结果就是右栏的
  * 查询范围；一条都没勾时右栏为空态（不展示「全部消息的目标」兜底）。
  * 右栏是所选消息的接收目标，统一用 SpecTable 标准表格系列：列筛选、多表头排序、跨页多选、
  * 导出（当前筛选 / 导出所选）、工具四件套与分页左下角总数；批量操作支持改渠道、复制到其他
@@ -64,9 +64,13 @@ import {
   conditionValuePlaceholder,
   defaultTargetMode,
   describeCondition,
+  filterMessageList,
+  messageCategoryLabel,
+  messageCategoryTone,
   messageScopeParams,
   modesForCategory,
   parseConditions,
+  sortMessageCategories,
   splitTargetKeys,
   subjectSourceOf,
   targetModeOf,
@@ -74,6 +78,7 @@ import {
   toggleMessageSelection,
   type ConditionDescription,
   type ConditionRow,
+  type MessageCategoryTone,
   type TargetMode,
 } from './message-target-model';
 
@@ -83,16 +88,26 @@ const CONDITION_KEY_OPTIONS = CONDITION_KEY_DEFS.map((definition) => ({
   label: `${definition.label}（${definition.key}）`,
 }));
 
+/** 左栏消息行上「消息分类」小标签的圆点颜色 */
+const MESSAGE_CATEGORY_DOT_CLASS: Record<MessageCategoryTone, string> = {
+  neutral: 'bg-muted',
+  danger: 'bg-danger',
+  info: 'bg-info',
+  violet: 'bg-violet',
+};
+
 const targetApi = crudOf('/msg/message-target');
 const targetSearchApi = crudOf('/msg/message-target/search');
 const bindingApi = crudOf('/msg/message-target-channel');
 const messageApi = crudOf('/msg/message');
+const messageCategoryApi = crudOf('/msg/message-category');
 const categoryApi = crudOf('/msg/target-category');
 const channelApi = crudOf('/msg/channel');
 const categoryChannelApi = crudOf('/msg/target-category-channel');
 
 interface TargetOptions {
   messages: Row[];
+  messageCategories: Row[];
   categories: Row[];
   channels: Row[];
   categoryChannels: Row[];
@@ -103,6 +118,7 @@ interface TargetOptions {
 
 const EMPTY_TARGET_OPTIONS: TargetOptions = {
   messages: [],
+  messageCategories: [],
   categories: [],
   channels: [],
   categoryChannels: [],
@@ -408,6 +424,7 @@ export default function MessageTargetPage() {
   const toast = useToast();
   const { sources } = useEventSources();
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
+  const [activeMessageCategoryId, setActiveMessageCategoryId] = useState('');
   const [searchText, setSearchText] = useState('');
   const [keyword, setKeyword] = useState('');
   /** 左栏已选消息（多选）：空数组表示未选，此时右栏为空态 */
@@ -416,6 +433,7 @@ export default function MessageTargetPage() {
   const loadOptions = useCallback(async (): Promise<TargetOptions> => {
     const results = await Promise.allSettled([
       messageApi.list(),
+      messageCategoryApi.page({ _page: 1, _size: 200 }).then((page) => page.list),
       categoryApi.list(),
       channelApi.list(),
       categoryChannelApi.list(),
@@ -428,11 +446,12 @@ export default function MessageTargetPage() {
     };
     return {
       messages: pick(0),
-      categories: pick(1),
-      channels: pick(2),
-      categoryChannels: pick(3),
-      bindings: pick(4),
-      targets: pick(5),
+      messageCategories: pick(1),
+      categories: pick(2),
+      channels: pick(3),
+      categoryChannels: pick(4),
+      bindings: pick(5),
+      targets: pick(6),
       failed: results.some((result) => result.status === 'rejected'),
     };
   }, []);
@@ -482,6 +501,23 @@ export default function MessageTargetPage() {
       return messageLabels.get(key) ?? `消息 #${shortId(key)}`;
     },
     [messageLabels],
+  );
+
+  const messageCategoryRows = useMemo(() => {
+    const map = new Map<string, Row>();
+    for (const row of options.messageCategories) {
+      map.set(String(row.id), row);
+    }
+    return map;
+  }, [options.messageCategories]);
+
+  const messageCategoryOptions = useMemo(
+    () =>
+      sortMessageCategories(options.messageCategories).map((row) => ({
+        value: String(row.id),
+        label: messageCategoryLabel(row),
+      })),
+    [options.messageCategories],
   );
 
   const sourceLabels = useMemo(() => {
@@ -543,17 +579,15 @@ export default function MessageTargetPage() {
     [options.categoryChannels, channelRows],
   );
 
-  const visibleMessages = useMemo(() => {
-    const matches = keywordMatcher(keyword);
-    return [...options.messages]
-      .filter((row) => !activeSourceId || String(row.eventSourceId) === activeSourceId)
-      .sort((left, right) =>
-        String(left.eventCode ?? '').localeCompare(String(right.eventCode ?? '')),
-      )
-      .filter((row) =>
-        matches(`${String(row.name ?? '')}\n${String(row.eventCode ?? '')}`),
-      );
-  }, [options.messages, activeSourceId, keyword]);
+  const visibleMessages = useMemo(
+    () =>
+      filterMessageList(options.messages, {
+        sourceId: activeSourceId,
+        categoryId: activeMessageCategoryId,
+        keyword,
+      }),
+    [options.messages, activeSourceId, activeMessageCategoryId, keyword],
+  );
 
   const selectedIdSet = useMemo(() => new Set(selectedMessageIds), [selectedMessageIds]);
   const selectedMessages = useMemo(
@@ -1492,6 +1526,17 @@ export default function MessageTargetPage() {
                 ariaLabel="搜索消息名称或事件编码"
               />
             </div>
+            <div className="flex shrink-0 items-center gap-2 px-3 pb-2">
+              <span className="shrink-0 text-[11.5px] text-muted">消息分类</span>
+              <Select
+                value={activeMessageCategoryId || undefined}
+                onChange={(value) => setActiveMessageCategoryId(String(value ?? ''))}
+                options={messageCategoryOptions}
+                placeholder="全部分类"
+                aria-label="按消息分类过滤"
+                className="h-8 min-w-0 flex-1 text-[12px]"
+              />
+            </div>
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 pb-2.5 text-[11.5px] text-muted">
               {visibleMessages.length > 0 ? (
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -1535,9 +1580,15 @@ export default function MessageTargetPage() {
                     const active = selectedIdSet.has(id);
                     const count = targetCountByMessage.get(id) ?? 0;
                     const sourceName = sourceLabels.get(String(message.eventSourceId));
+                    const messageName = String(message.name || message.eventCode || shortId(id));
+                    const eventCode = String(message.eventCode ?? '');
+                    const messageCategory = messageCategoryRows.get(String(message.categoryId ?? ''));
+                    const categoryName = messageCategory ? messageCategoryLabel(messageCategory) : '';
+                    const rowTitle = [messageName, categoryName, eventCode].filter(Boolean).join(' · ');
                     return (
                       <label
                         key={id}
+                        title={rowTitle}
                         className={cn(
                           'flex w-full cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 transition-colors',
                           active
@@ -1559,7 +1610,7 @@ export default function MessageTargetPage() {
                                 active ? 'text-accent-strong' : 'text-ink',
                               )}
                             >
-                              {String(message.name || message.eventCode || shortId(id))}
+                              {messageName}
                             </span>
                             <span
                               className={cn(
@@ -1571,13 +1622,28 @@ export default function MessageTargetPage() {
                             </span>
                           </span>
                           <span className="mt-1 flex min-w-0 items-center gap-1.5">
+                            {categoryName ? (
+                              <span
+                                className="inline-flex shrink-0 items-center gap-1 rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-ink-soft"
+                                title={`消息分类：${categoryName}`}
+                              >
+                                <span
+                                  className={cn(
+                                    'size-1.5 shrink-0 rounded-full',
+                                    MESSAGE_CATEGORY_DOT_CLASS[messageCategoryTone(messageCategory?.code)],
+                                  )}
+                                  aria-hidden
+                                />
+                                {categoryName}
+                              </span>
+                            ) : null}
                             {!activeSourceId && sourceName ? (
                               <span className="shrink-0 rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-muted">
                                 {sourceName}
                               </span>
                             ) : null}
                             <span className="truncate font-mono text-[10.5px] leading-none text-muted">
-                              {String(message.eventCode ?? '')}
+                              {eventCode}
                             </span>
                             {message.enabled === false ? (
                               <span className="shrink-0 text-[10.5px] leading-none text-warn">
