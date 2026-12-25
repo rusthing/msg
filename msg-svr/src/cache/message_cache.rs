@@ -150,13 +150,13 @@ pub struct SourceCache {
 /// # 缓存的消息分类（同时用于目标类别）
 #[derive(Debug, Clone)]
 pub struct CategoryCache {
-    /// 类别 ID
+    /// 分类 ID
     pub id: u64,
     /// 编码
     pub code: String,
     /// 名称
     pub name: String,
-    /// 是否属于 alarm 类别子树（含 alarm 事件来源下的分类）
+    /// 是否报警消息分类
     pub alarm: bool,
 }
 
@@ -196,16 +196,26 @@ pub struct TargetCategoryCache {
     pub target_keys: Option<String>,
 }
 
+/// 通知场景条件键：消息带 `noticeType`（超时催办）时，只有显式包含该键的
+/// 目标才允许参与投递，避免普通通知目标被催办误命中。
+pub const NOTICE_TYPE_KEY: &str = "noticeType";
+
 /// # 目标的生效条件
 ///
-/// `msg_message_target.match_labels` 是一个 JSON 对象，语义是「消息的 labels 必须
+/// `msg_message_target.match_labels` 是一个 JSON 对象，语义是「匹配上下文必须
 /// 包含全部键值**且相等**」，这条目标才参与投递；空串表示无条件生效。
 ///
-/// 用它把同一条消息分流到不同目标：报警的确认超时 / 处理超时只有两个固定事件码，
-/// 靠 `policyCode`（报警事件码）、`alertLevelId` 这些 labels 区分「哪个事件」，
-/// 而不是给每个事件再造一个事件码。报警中心对**普通报警通知**也同样带
-/// `policyCode` / `alertLevelId` / `alertId`，所以「某个检查项只发某个渠道」也能
-/// 挂在这同一条消息上按条件分流。
+/// 匹配上下文 = 发布方上报的 `labels` + 消息中心内置字段（优先级高于 labels，
+/// 同名键被剔除）：
+///
+/// - `eventCode`：消息的事件编码（`msg_message.event_code`），按事件分流；
+/// - `noticeType`：通知场景，普通通知没有该键，超时催办为
+///   `timeoutUnconfirmed` / `timeoutUnhandled`；
+/// - `noticeSeq`：催办级次（第几级）。
+///
+/// 带通知场景的消息只投给**显式配置了 `noticeType` 条件且命中**的目标；普通
+/// 通知则不会命中任何要求 `noticeType` 的目标。其余身份/路由信息（如报警的
+/// `alertLevelId`、`alertId`、`regionId`）仍走 labels 透传。
 ///
 /// 三种形态分开表示而不是 `Option<map>`：写法非法必须**跳过**这条目标，绝不能退化
 /// 成无条件生效 —— 那会把本该只发给某个事件的目标变成全量投递，静默发错比不发更糟。
@@ -266,6 +276,23 @@ impl TargetCondition {
                 .all(|(key, value)| labels.get(key).is_some_and(|actual| actual == value)),
             Self::Invalid(_) => false,
         }
+    }
+
+    /// 条件里是否显式写了某个键
+    pub fn has_key(&self, key: &str) -> bool {
+        matches!(self, Self::Match(pairs) if pairs.iter().any(|(k, _)| k == key))
+    }
+
+    /// 这条条件对给定匹配上下文是否生效
+    ///
+    /// `notice_scoped` 为 true（消息带通知场景，即超时催办）时，必须先显式写了
+    /// `noticeType` 键，才允许继续按 `hit` 判断；无条件（Any）或只按其他字段
+    /// 分流的目标属于普通通知接收方，不能被催办顺带命中。
+    pub fn allows(&self, context: &HashMap<String, String>, notice_scoped: bool) -> bool {
+        if notice_scoped && !self.has_key(NOTICE_TYPE_KEY) {
+            return false;
+        }
+        self.hit(context)
     }
 
     /// 条件的可读描述（日志与 Skipped 原因用）
@@ -467,10 +494,11 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
     let categories: HashMap<u64, CategoryCache> = category_rows
         .into_iter()
         .map(|m| {
+            let alarm = m.code == "alarm";
             (
                 m.id.0,
                 CategoryCache {
-                    alarm: m.code == "alarm",
+                    alarm,
                     id: m.id.0,
                     code: m.code,
                     name: m.name,
@@ -548,7 +576,8 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
         .unwrap_or_default();
         let mut map: HashMap<u64, Vec<ChannelCache>> = HashMap::new();
         for link in links {
-            for ch in resolve_target_channels(&message_target_channels, link.id.0, &channels_by_id) {
+            for ch in resolve_target_channels(&message_target_channels, link.id.0, &channels_by_id)
+            {
                 let entry = map.entry(link.message_id.0).or_default();
                 if !entry.iter().any(|c| c.id == ch.id) {
                     entry.push(ch);

@@ -14,10 +14,12 @@ pub struct MsgMessageTargetDto {
     pub target_id: String,
     /// 生效条件（JSON 对象，空串表示无条件生效）
     ///
-    /// 键值必须全部在消息的 `labels` 里出现且相等，这条目标才参与投递。用它把
-    /// 同一条消息按 `policyCode`（报警事件码）、`alertLevelId`、`timeoutKind`、
-    /// `regionId` 等分流到不同目标，例如「SOS 的确认超时催给应急队、聚集的催给
-    /// 值班经理」。
+    /// 键值必须全部在匹配上下文里出现且相等，这条目标才参与投递。匹配上下文由
+    /// 消息中心内置字段（`eventCode` 事件编码、`noticeType` 通知场景、`noticeSeq`
+    /// 催办级次，优先级高于发布方 labels 同名键）与消息 `labels`（`alertLevelId`、
+    /// `regionId` 等）组成。带 `noticeType` 的催办消息只投给显式配置了
+    /// `noticeType` 条件且命中的目标；例如把同一事件的未确认第 1 级催给值班员、
+    /// 第 2 级催给值班经理。
     ///
     /// 不传等同空串：DTO 字段统一被包成 `Option`，缺省是 `NotSet`，落库走列的
     /// 默认值 `''`（无条件生效）。修改时传空串表示清掉原有条件。

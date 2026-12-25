@@ -28,7 +28,11 @@ use crate::dto::MsgMessageQueueQueryDto;
 use crate::svc::{MsgDeliveryChannelSvc, MsgDeliverySvc, MsgDeliveryTargetSvc, MsgMessageQueueSvc};
 use crate::utils::{render_template, server_now_ms};
 use crate::vo::MsgMessageQueueVo;
-use crate::wkr::{self, channel::{FailureKind, ProviderTrace, SendOutcome}, deliver_result};
+use crate::wkr::{
+    self,
+    channel::{FailureKind, ProviderTrace, SendOutcome},
+    deliver_result,
+};
 use arc_swap::ArcSwapOption;
 use idworker::next_id;
 use msg_api::cst::{MSG_MESSAGE_NORMAL_TOPIC, MSG_MESSAGE_QUEUE_REFRESH_SUBJECT};
@@ -702,7 +706,8 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
 
     if !msg.persisted {
         let db = get_db_conn().map_err(|e| NatsError::Handle(e.to_string()))?;
-        let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels)
+        let condition_ctx = condition_context(msg, &message_msg);
+        let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels, &condition_ctx)
             .await
             .map_err(|e| NatsError::Handle(format!("展开投递目标失败: {e}")))?;
         publish_best_effort(
@@ -758,7 +763,8 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
 
     // 抽象目标 → 人 + 地址：只读查询放事务外，摊到事务里只会拉长持锁时间。
     // 查询失败按「可重投」处理：这不是配置问题，重投有意义。
-    let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels)
+    let condition_ctx = condition_context(msg, &message_msg);
+    let expanded = expand_targets(db.as_ref(), msg, &message_msg.labels, &condition_ctx)
         .await
         .map_err(|e| NatsError::Handle(format!("展开投递目标失败: {e}")))?;
     info!(
@@ -808,7 +814,7 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
         message_id: Some(msg.id.into()),
         event_source_id: Some(msg.source.id.into()),
         message_category_id: Some(msg.category.id.into()),
-        // 级别是发布方给出的当次快照；旧发布方未传时保持 NULL，
+        // 事件级别是发布方给出的当次快照；旧发布方未传时保持 NULL，
         // 不按当前级别配置回填，避免历史投递被后续变更污染。
         level_group_code: Some(message_msg.level_group_code.clone()),
         level_code: Some(message_msg.level_code.clone()),
@@ -1443,6 +1449,20 @@ struct TaskContext<'a> {
 ///
 /// 可选值（发布方没给）就不注入，模板里缺变量时按缺失处理——`default`
 /// 兜底、`json` 输出 `null`，与其他缺失变量一致。
+/// # 构造目标生效条件的匹配上下文
+///
+/// - `eventCode`：命中的消息定义的事件编码（`msg.event_code`，与 `template_code`
+///   区分：按模板渲染时也以消息自身的事件编码为准）；
+/// - `noticeType` / `noticeSeq`：`MessageMsg` 上的通知场景与级次，普通通知没有。
+fn condition_context(msg: &MessageCache, message_msg: &MessageMsg) -> HashMap<String, String> {
+    crate::sub::target_expand::condition_context(
+        &message_msg.labels,
+        &msg.event_code,
+        message_msg.notice_type.as_deref(),
+        message_msg.notice_seq,
+    )
+}
+
 fn template_builtins(
     msg: &MessageCache,
     message_msg: &MessageMsg,
@@ -1459,6 +1479,12 @@ fn template_builtins(
     }
     if let Some(trigger_ms) = message_msg.business_trigger_ms {
         builtins.insert("_business_trigger_ms", trigger_ms.to_string());
+    }
+    if let Some(notice_type) = &message_msg.notice_type {
+        builtins.insert("_notice_type", notice_type.clone());
+    }
+    if let Some(notice_seq) = message_msg.notice_seq {
+        builtins.insert("_notice_seq", notice_seq.to_string());
     }
 
     builtins

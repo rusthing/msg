@@ -61,9 +61,9 @@ describe('生效条件 matchLabels', () => {
   });
 
   it('解析对象并把数字/布尔值转成字符串', () => {
-    expect(parseConditions('{"policyCode":"alarm.dtw.sos","alertLevelId":84}')).toEqual({
+    expect(parseConditions('{"eventCode":"alarm.dtw.sos","alertLevelId":84}')).toEqual({
       rows: [
-        { key: 'policyCode', value: 'alarm.dtw.sos' },
+        { key: 'eventCode', value: 'alarm.dtw.sos' },
         { key: 'alertLevelId', value: '84' },
       ],
       invalid: false,
@@ -78,41 +78,42 @@ describe('生效条件 matchLabels', () => {
   it('拼回 JSON：空行忽略，空条件写空串', () => {
     expect(buildMatchLabels([])).toEqual({ ok: true, matchLabels: '' });
     expect(buildMatchLabels([{ key: ' ', value: ' ' }])).toEqual({ ok: true, matchLabels: '' });
-    expect(buildMatchLabels([{ key: 'timeoutKind', value: 'unconfirmed' }])).toEqual({
+    expect(buildMatchLabels([{ key: 'noticeType', value: 'timeoutUnconfirmed' }])).toEqual({
       ok: true,
-      matchLabels: '{"timeoutKind":"unconfirmed"}',
+      matchLabels: '{"noticeType":"timeoutUnconfirmed"}',
     });
   });
 
   it('缺值、缺键、重复键都报错', () => {
-    expect(buildMatchLabels([{ key: 'timeoutKind', value: ' ' }]).ok).toBe(false);
-    expect(buildMatchLabels([{ key: ' ', value: 'unconfirmed' }]).ok).toBe(false);
+    expect(buildMatchLabels([{ key: 'noticeType', value: ' ' }]).ok).toBe(false);
+    expect(buildMatchLabels([{ key: ' ', value: 'timeoutUnconfirmed' }]).ok).toBe(false);
     expect(
       buildMatchLabels([
-        { key: 'timeoutKind', value: 'unconfirmed' },
-        { key: 'timeoutKind', value: 'unhandled' },
+        { key: 'noticeType', value: 'timeoutUnconfirmed' },
+        { key: 'noticeType', value: 'timeoutUnhandled' },
       ]).ok,
     ).toBe(false);
   });
 
-  it('展示时把 policyCode / timeoutKind 翻成可读文本', () => {
+  it('展示时把 eventCode / noticeType / noticeSeq 翻成可读文本', () => {
     const messages = [{ id: '1', eventCode: 'alarm.dtw.sos', name: 'SOS 报警' }] as Row[];
-    expect(describeCondition({ key: 'policyCode', value: 'alarm.dtw.sos' }, messages)).toEqual({
+    expect(describeCondition({ key: 'eventCode', value: 'alarm.dtw.sos' }, messages)).toEqual({
       label: '事件编码',
       value: 'SOS 报警',
-      raw: 'policyCode=alarm.dtw.sos',
+      raw: 'eventCode=alarm.dtw.sos',
     });
-    expect(describeCondition({ key: 'timeoutKind', value: 'unconfirmed' }, messages).value).toBe(
-      '超时未确认',
+    expect(describeCondition({ key: 'noticeType', value: 'timeoutUnconfirmed' }, messages).value).toBe(
+      '超时未确认催办',
     );
+    expect(describeCondition({ key: 'noticeSeq', value: '2' }, messages).value).toBe('第 2 级');
     expect(describeCondition({ key: 'customKey', value: 'v' }, messages)).toMatchObject({
       label: 'customKey',
       value: 'v',
     });
   });
 
-  it('条件值候选：policyCode 用全部消息事件编码并带名称', () => {
-    const options = conditionValueOptions('policyCode', [
+  it('条件值候选：eventCode 用全部消息事件编码并带名称', () => {
+    const options = conditionValueOptions('eventCode', [
       { id: '1', eventCode: 'alarm.b', name: 'B' },
       { id: '2', eventCode: 'alarm.a', name: 'A' },
       { id: '3', eventCode: 'alarm.a', name: '重复' },
@@ -121,7 +122,8 @@ describe('生效条件 matchLabels', () => {
       { value: 'alarm.a', label: 'A（alarm.a）' },
       { value: 'alarm.b', label: 'B（alarm.b）' },
     ]);
-    expect(conditionValueOptions('timeoutKind', [])).toHaveLength(2);
+    expect(conditionValueOptions('noticeType', [])).toHaveLength(2);
+    expect(conditionValueOptions('noticeSeq', [])[0]).toEqual({ value: '1', label: '第 1 级' });
   });
 });
 

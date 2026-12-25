@@ -59,6 +59,32 @@ const TC_USER_ID_FALLBACK: u64 = 1;
 /// `origin` 列宽（`msg_delivery_target.origin`，varchar(200)）
 const ORIGIN_MAX_CHARS: usize = 200;
 
+/// # 构造目标生效条件的匹配上下文
+///
+/// 事件编码、通知场景、催办级次是消息自身的事实，不允许发布方往 `labels` 里
+/// 自己塞：先拷 `labels`，再**剔除 `eventCode` / `noticeType` / `noticeSeq`
+/// 三个同名保留键**，最后写入消息自身的值（内置优先）。所以运营在目标条件里
+/// 直接写这三个字段即可，即使发布方伪造同名 label 也不会生效。
+pub(crate) fn condition_context(
+    labels: &HashMap<String, String>,
+    event_code: &str,
+    notice_type: Option<&str>,
+    notice_seq: Option<u16>,
+) -> HashMap<String, String> {
+    let mut ctx = labels.clone();
+    for key in ["eventCode", "noticeType", "noticeSeq"] {
+        ctx.remove(key);
+    }
+    ctx.insert("eventCode".to_string(), event_code.to_string());
+    if let Some(notice_type) = notice_type {
+        ctx.insert("noticeType".to_string(), notice_type.to_string());
+    }
+    if let Some(notice_seq) = notice_seq {
+        ctx.insert("noticeSeq".to_string(), notice_seq.to_string());
+    }
+    ctx
+}
+
 /// # 渠道要的地址种类
 ///
 /// 只有真正「打给某个人」的渠道需要地址；大屏、定位卡这类按连接 / 目标标识
@@ -151,22 +177,31 @@ struct Hit<'a> {
 ///
 /// `labels` 是发布方随消息上报的结构化标签：类别上配了 `target_keys` 时，
 /// 目标标识从这里取，与模板渲染用的是同一份数据。
+///
+/// `condition` 是目标生效条件的匹配上下文：在 `labels` 基础上由消息中心注入
+/// 内置字段 `eventCode` / `noticeType` / `noticeSeq`（见 `condition_context`），
+/// 同名 labels 键被内置值覆盖。
 pub(crate) async fn expand_targets<C>(
     db: &C,
     msg: &MessageCache,
     labels: &HashMap<String, String>,
+    condition_context: &HashMap<String, String>,
 ) -> Result<ExpandOutcome, String>
 where
     C: ConnectionTrait,
 {
     let mut outcome = ExpandOutcome::default();
 
+    // 消息带通知场景（超时催办）时，只允许显式配置了 noticeType 条件的目标命中，
+    // 防止无条件/仅按其他标签分流的普通通知目标误收催办。普通通知没有
+    // noticeType 键，要求 noticeType 的目标自然也不会命中。
+    let notice_scoped = condition_context.contains_key(crate::cache::NOTICE_TYPE_KEY);
+
     // ── 0. 生效条件筛选 ──
     //
-    // 只保留条件被这组 labels 满足的目标：条件为空（Any）的永远生效，配了条件的
-    // 按「labels 是否包含全部键值」判断，写法非法的记 Skipped 并剔除。
-    // 未命中是正常配置（这条消息本来就不该发给它），不记 Skipped，否则每次投递
-    // 都会给无关的目标刷一条审计。
+    // 只保留条件被这组上下文满足的目标：写法非法的记 Skipped 并剔除；未命中是
+    // 正常配置（这条消息本来就不该发给它），不记 Skipped，否则每次投递都会给
+    // 无关的目标刷一条审计。
     let active_targets: Vec<&TargetCache> = {
         let mut active = Vec::with_capacity(msg.targets.len());
         for target in &msg.targets {
@@ -181,7 +216,9 @@ where
                         target.condition.describe()
                     ),
                 }),
-                condition if condition.hit(labels) => active.push(target),
+                condition if condition.allows(condition_context, notice_scoped) => {
+                    active.push(target)
+                }
                 _ => {}
             }
         }
@@ -1190,5 +1227,73 @@ mod tests {
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].target_id, "");
         assert!(outcome.skipped.is_empty());
+    }
+
+    #[test]
+    fn condition_context_injects_builtins_and_drops_forged_labels() {
+        let raw = labels(&[
+            ("eventCode", "forged"),
+            ("noticeType", "forged"),
+            ("noticeSeq", "99"),
+            ("alertLevelId", "3"),
+        ]);
+        let ctx = condition_context(&raw, "alarm.dtw.sos", Some("timeoutUnconfirmed"), Some(2));
+        assert_eq!(
+            ctx.get("eventCode").map(String::as_str),
+            Some("alarm.dtw.sos")
+        );
+        assert_eq!(
+            ctx.get("noticeType").map(String::as_str),
+            Some("timeoutUnconfirmed")
+        );
+        assert_eq!(ctx.get("noticeSeq").map(String::as_str), Some("2"));
+        assert_eq!(ctx.get("alertLevelId").map(String::as_str), Some("3"));
+
+        // 普通通知：没有 noticeType / noticeSeq，伪造的同名标签也被剔除
+        let plain = condition_context(&raw, "dcc.check", None, None);
+        assert_eq!(
+            plain.get("eventCode").map(String::as_str),
+            Some("dcc.check")
+        );
+        assert!(!plain.contains_key("noticeType"));
+        assert!(!plain.contains_key("noticeSeq"));
+    }
+
+    #[test]
+    fn notice_scoped_only_allows_targets_with_notice_type_condition() {
+        let ctx = condition_context(
+            &labels(&[("alertLevelId", "3")]),
+            "alarm.dtw.sos",
+            Some("timeoutUnconfirmed"),
+            Some(1),
+        );
+        let any = TargetCondition::parse("");
+        let by_level = TargetCondition::parse(r#"{"alertLevelId":"3"}"#);
+        let by_event = TargetCondition::parse(r#"{"eventCode":"alarm.dtw.sos"}"#);
+        let by_notice = TargetCondition::parse(r#"{"noticeType":"timeoutUnconfirmed"}"#);
+        let by_seq =
+            TargetCondition::parse(r#"{"noticeType":"timeoutUnconfirmed","noticeSeq":"1"}"#);
+        let other_notice = TargetCondition::parse(r#"{"noticeType":"timeoutUnhandled"}"#);
+
+        // 带通知场景（催办）时：只有显式写了 noticeType 且命中的目标生效
+        assert!(!any.allows(&ctx, true));
+        assert!(!by_level.allows(&ctx, true));
+        assert!(!by_event.allows(&ctx, true));
+        assert!(by_notice.allows(&ctx, true));
+        assert!(by_seq.allows(&ctx, true));
+        assert!(!other_notice.allows(&ctx, true));
+        // 普通通知（notice_scoped=false）：无条件/按标签目标照常生效，
+        // 要求 noticeType 的目标自然不命中
+        let plain = condition_context(
+            &labels(&[("alertLevelId", "3")]),
+            "alarm.dtw.sos",
+            None,
+            None,
+        );
+        assert!(any.allows(&plain, false));
+        assert!(by_level.allows(&plain, false));
+        assert!(by_event.allows(&plain, false));
+        assert!(!by_notice.allows(&plain, false));
+        assert!(!by_seq.allows(&plain, false));
     }
 }

@@ -38,11 +38,19 @@ export interface ConditionKeyDef {
   placeholder?: string;
 }
 
-/** 常用的事件标签键；键仍允许自定义（AutoComplete 可以手输） */
+/**
+ * 常用条件字段；键仍允许自定义（AutoComplete 可以手输）。
+ *
+ * 前三个是消息中心内置条件字段（优先级高于发布方 labels，同名标签会被剔除）：
+ * - `eventCode`：消息的事件编码（按事件分流，不再用发布方自造的 policyCode 标签）；
+ * - `noticeType`：通知场景（普通通知没有该键；超时催办为 timeoutUnconfirmed / timeoutUnhandled）；
+ * - `noticeSeq`：催办级次（第几级，对应催办规则 seq）。
+ */
 export const CONDITION_KEY_DEFS: ConditionKeyDef[] = [
-  { key: 'policyCode', label: '事件编码', placeholder: '触发事件编码，如 alarm.dtw.sos' },
+  { key: 'eventCode', label: '事件编码', placeholder: '消息事件编码，如 alarm.dtw.sos' },
+  { key: 'noticeType', label: '通知场景', placeholder: '如 timeoutUnconfirmed' },
+  { key: 'noticeSeq', label: '催办级次', placeholder: '第几级催办，如 1' },
   { key: 'alertLevelId', label: '报警级别', placeholder: '报警级别 ID，如 32' },
-  { key: 'timeoutKind', label: '催办类型', placeholder: '如 unconfirmed' },
   { key: 'regionId', label: '区域', placeholder: '区域 ID，如 9' },
   { key: 'locatorCode', label: '定位卡', placeholder: '定位卡编号，如 C001' },
   { key: 'cardCode', label: '卡号', placeholder: '卡号' },
@@ -50,10 +58,14 @@ export const CONDITION_KEY_DEFS: ConditionKeyDef[] = [
 
 const CONDITION_KEY_LABELS = new Map(CONDITION_KEY_DEFS.map((item) => [item.key, item.label]));
 
-export const TIMEOUT_KIND_LABELS: Record<string, string> = {
-  unconfirmed: '超时未确认',
-  unhandled: '超时未处理',
+/** 通知场景（内置 noticeType 字段）的展示名与候选值 */
+export const NOTICE_TYPE_LABELS: Record<string, string> = {
+  timeoutUnconfirmed: '超时未确认催办',
+  timeoutUnhandled: '超时未处理催办',
 };
+
+/** 催办级次的候选上限（与后端催办规则 seq 上限 99 相比只给常用 1~10 做建议，仍可手输） */
+const NOTICE_SEQ_SUGGESTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export const CHANNEL_TYPE_LABELS: Record<string, string> = {
   sms: '短信',
@@ -187,7 +199,7 @@ export function buildMatchLabels(rows: ConditionRow[] | undefined): BuildConditi
 export interface ConditionDescription {
   /** 字段的中文名；未知键直接回显键 */
   label: string;
-  /** 展示值：已知映射（policyCode / timeoutKind）翻成可读文本，其余原样 */
+  /** 展示值：已知映射（eventCode / noticeType / noticeSeq）翻成可读文本，其余原样 */
   value: string;
   /** 原始 `key=value`，给 tooltip 用 */
   raw: string;
@@ -201,18 +213,20 @@ export function describeCondition(row: ConditionRow, messages: Row[]): Condition
   const key = String(row.key ?? '').trim();
   const rawValue = String(row.value ?? '').trim();
   let value = rawValue;
-  if (key === 'policyCode') {
+  if (key === 'eventCode') {
     const hit = messages.find((message) => String(message.eventCode ?? '') === rawValue);
     if (hit) value = String(hit.name || hit.eventCode || rawValue);
-  } else if (key === 'timeoutKind') {
-    value = TIMEOUT_KIND_LABELS[rawValue] ?? rawValue;
+  } else if (key === 'noticeType') {
+    value = NOTICE_TYPE_LABELS[rawValue] ?? rawValue;
+  } else if (key === 'noticeSeq') {
+    value = rawValue ? `第 ${rawValue} 级` : rawValue;
   }
   return { label: conditionKeyLabel(key), value, raw: `${key}=${rawValue}` };
 }
 
 /** 条件值候选：能枚举的给下拉建议，写错一个字符目标就永远不命中 */
 export function conditionValueOptions(key: string, messages: Row[]): { value: string; label: string }[] {
-  if (key === 'policyCode') {
+  if (key === 'eventCode') {
     const seen = new Set<string>();
     const options: { value: string; label: string }[] = [];
     for (const message of messages) {
@@ -224,8 +238,11 @@ export function conditionValueOptions(key: string, messages: Row[]): { value: st
     }
     return options.sort((left, right) => left.value.localeCompare(right.value));
   }
-  if (key === 'timeoutKind') {
-    return Object.entries(TIMEOUT_KIND_LABELS).map(([value, label]) => ({ value, label }));
+  if (key === 'noticeType') {
+    return Object.entries(NOTICE_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+  }
+  if (key === 'noticeSeq') {
+    return NOTICE_SEQ_SUGGESTIONS.map((seq) => ({ value: String(seq), label: `第 ${seq} 级` }));
   }
   return [];
 }

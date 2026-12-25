@@ -127,4 +127,20 @@ pub struct MessageMsg {
     #[serde(default)]
     #[builder(default)]
     pub level_value: Option<i16>,
+    /// 通知场景（可选）
+    ///
+    /// 普通通知留空；超时催办填 `timeoutUnconfirmed`（超时未确认）或
+    /// `timeoutUnhandled`（超时未处理）。消息中心把它作为内置条件字段
+    /// `noticeType` 注入目标匹配上下文：带通知场景的消息只投给**显式配置了
+    /// `noticeType` 条件且命中**的目标，避免普通通知目标误收催办。
+    #[serde(default)]
+    #[builder(default)]
+    pub notice_type: Option<String>,
+    /// 通知级次（可选，仅超时催办）
+    ///
+    /// 对应策略催办规则的级次 `seq`（第几级），消息中心作为内置条件字段
+    /// `noticeSeq` 参与匹配，运营据此把不同级次升级给不同目标。
+    #[serde(default)]
+    #[builder(default)]
+    pub notice_seq: Option<u16>,
 }

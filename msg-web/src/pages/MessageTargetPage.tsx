@@ -1942,7 +1942,7 @@ export default function MessageTargetPage() {
                   </Button>
                 </div>
                 <p className="text-[11.5px] leading-4 text-muted">
-                  不配条件表示这条消息每次触发都会发给这个目标；配了条件后，消息标签要同时满足全部条件才生效。
+                  不配条件表示这条消息每次触发都会发给这个目标；配了条件后，消息标签与内置字段要同时满足全部条件才生效。内置字段：事件编码 eventCode、通知场景 noticeType（timeoutUnconfirmed 超时未确认催办 / timeoutUnhandled 超时未处理催办）、催办级次 noticeSeq；带通知场景的催办消息只投给显式配置了「通知场景」条件且命中的目标。
                 </p>
                 {draft.conditions.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-line px-3 py-2 text-[12px] text-muted">
@@ -1955,7 +1955,7 @@ export default function MessageTargetPage() {
                         <AutoComplete
                           value={String(row.key ?? '')}
                           onChange={(value) => changeCondition(index, { key: value })}
-                          placeholder="条件字段，如 policyCode"
+                          placeholder="条件字段，如 noticeType"
                           options={CONDITION_KEY_OPTIONS}
                           style={{ width: 220 }}
                         />
