@@ -127,12 +127,4 @@ pub struct MessageMsg {
     #[serde(default)]
     #[builder(default)]
     pub level_value: Option<i16>,
-    /// 本次事件所属分类的稳定编码；未分类时为空。
-    #[serde(default)]
-    #[builder(default)]
-    pub category_code: Option<String>,
-    /// 本次事件所属分类的树路径快照，仅用于追溯。
-    #[serde(default)]
-    #[builder(default)]
-    pub category_tree_code: Option<String>,
 }

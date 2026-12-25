@@ -6,7 +6,7 @@ pub struct MsgMessageVo {
     pub id: u64,
     /// 事件来源ID
     pub event_source_id: u64,
-    /// 消息类别ID
+    /// 消息分类ID
     pub category_id: u64,
     /// 事件编码（在应用中定义，事件触发时传递出来）
     pub event_code: String,

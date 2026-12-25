@@ -126,7 +126,7 @@ pub struct MessageCache {
     pub ext_template: Option<String>,
     /// 备注
     pub remark: Option<String>,
-    /// 关联的消息类别
+    /// 关联的消息分类
     pub category: CategoryCache,
     /// 关联的消息事件来源
     pub source: SourceCache,
@@ -147,7 +147,7 @@ pub struct SourceCache {
     pub name: String,
 }
 
-/// # 缓存的消息类别（同时用于目标类别）
+/// # 缓存的消息分类（同时用于目标类别）
 #[derive(Debug, Clone)]
 pub struct CategoryCache {
     /// 类别 ID
@@ -464,29 +464,13 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
     .await?
     .extra
     .unwrap_or_default();
-    let alarm_source_ids = sources
-        .iter()
-        .filter(|(_, source)| source.code == "alarm")
-        .map(|(id, _)| *id as i64)
-        .collect::<HashSet<_>>();
-    let alarm_category_ids = crate::wkr::desktop::alarm_category_ids(
-        category_rows.iter().map(|m| {
-            (
-                m.id.0 as i64,
-                m.event_source_id.map(|id| id.0 as i64),
-                m.code.clone(),
-                m.parent_code.clone(),
-            )
-        }),
-        &alarm_source_ids,
-    );
     let categories: HashMap<u64, CategoryCache> = category_rows
         .into_iter()
         .map(|m| {
             (
                 m.id.0,
                 CategoryCache {
-                    alarm: alarm_category_ids.contains(&(m.id.0 as i64)),
+                    alarm: m.code == "alarm",
                     id: m.id.0,
                     code: m.code,
                     name: m.name,
@@ -671,7 +655,7 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
             let category = categories
                 .get(&m.category_id.0)
                 .cloned()
-                .expect("消息类别应存在：category_id 为 NOT NULL FK");
+                .expect("消息分类应存在：category_id 为 NOT NULL FK");
             let source = sources
                 .get(&m.event_source_id.0)
                 .cloned()

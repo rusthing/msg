@@ -17,7 +17,7 @@ pub struct MsgMyInboxItemVo {
     pub delivery_id: U64,
     /// 事件编码
     pub event_code: String,
-    /// 消息类别稳定编码
+    /// 消息分类稳定编码
     pub category_code: Option<String>,
     /// 事件来源稳定编码
     pub event_source_code: Option<String>,

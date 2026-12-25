@@ -2205,7 +2205,7 @@ LABL 0 新宋体,8,N</a:FontList>
 </o:EntityAttribute>
 <o:EntityAttribute Id="o66">
 <a:ObjectID>E02208D3-E70A-4F1F-961E-53726C3FF7C1</a:ObjectID>
-<a:Name>消息类别ID</a:Name>
+<a:Name>消息分类ID</a:Name>
 <a:Code>category_id</a:Code>
 <a:CreationDate>1789979562</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
@@ -2401,14 +2401,14 @@ DAT 1792733861</a:History>
 </o:Entity>
 <o:Entity Id="o45">
 <a:ObjectID>57E65033-124D-4397-89B9-435E2241698A</a:ObjectID>
-<a:Name>消息类别</a:Name>
+<a:Name>消息分类</a:Name>
 <a:Code>message_category</a:Code>
 <a:CreationDate>1789979450</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1790300957</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
-<a:Comment>消息类别
-由客户端启动时自动注册上来</a:Comment>
+<a:Comment>消息分类
+普通消息、报警、遥测、遥控四类消息的分类字典</a:Comment>
 <a:GlobalObjectID/>
 <c:Identifiers>
 <o:Identifier Id="o76">
@@ -2424,18 +2424,30 @@ DAT 1792733861</a:History>
 <o:EntityAttribute Ref="o77"/>
 </c:Identifier.Attributes>
 </o:Identifier>
-<o:Identifier Id="o261211501">
-<a:ObjectID>20261211-4000-8000-0000-000000000501</a:ObjectID>
-<a:Name>来源与编码</a:Name>
-<a:Code>AK_SOURCE_AND_CODE_MSG_MESSAGE_CATEGORY</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
+<o:Identifier Id="o78">
+<a:ObjectID>4BCF77EE-B826-475C-9E9E-379FE1E94C3D</a:ObjectID>
+<a:Name>编码</a:Name>
+<a:Code>code</a:Code>
+<a:CreationDate>1790291874</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
+<a:ModificationDate>1790291907</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:GlobalObjectID/>
 <c:Identifier.Attributes>
-<o:EntityAttribute Ref="o261211301"/>
 <o:EntityAttribute Ref="o79"/>
+</c:Identifier.Attributes>
+</o:Identifier>
+<o:Identifier Id="o80">
+<a:ObjectID>5FA4A646-BB9B-4B69-B1DF-9F46178A7D9B</a:ObjectID>
+<a:Name>名称</a:Name>
+<a:Code>name</a:Code>
+<a:CreationDate>1790300945</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1790300978</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Identifier.Attributes>
+<o:EntityAttribute Ref="o81"/>
 </c:Identifier.Attributes>
 </o:Identifier>
 </c:Identifiers>
@@ -2464,9 +2476,9 @@ DAT 1792733861</a:History>
 <a:ModificationDate>1790291907</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:Comment>编码
-@len 1..=100</a:Comment>
-<a:DataType>VA100</a:DataType>
-<a:Length>100</a:Length>
+@len 1..=50</a:Comment>
+<a:DataType>VA50</a:DataType>
+<a:Length>50</a:Length>
 <a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
 <a:GlobalObjectID/>
 </o:EntityAttribute>
@@ -2494,9 +2506,9 @@ DAT 1792733861</a:History>
 <a:ModificationDate>1789979507</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:Comment>备注
-@len 0..=200</a:Comment>
-<a:DataType>VA200</a:DataType>
-<a:Length>200</a:Length>
+@len 0..=50</a:Comment>
+<a:DataType>VA50</a:DataType>
+<a:Length>50</a:Length>
 <a:GlobalObjectID/>
 </o:EntityAttribute>
 <o:EntityAttribute Id="o83">
@@ -2544,72 +2556,6 @@ DAT 1792733861</a:History>
 <a:ModificationDate>1789979507</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
 <a:DataType>LI</a:DataType>
-<a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211301">
-<a:ObjectID>20261211-4000-8000-0000-000000000301</a:ObjectID>
-<a:Name>事件来源ID</a:Name>
-<a:Code>event_source_id</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>所属事件来源；空表示升级前的全局兼容类别（如固定 alarm 类别）</a:Comment>
-<a:DataType>LI</a:DataType>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211302">
-<a:ObjectID>20261211-4000-8000-0000-000000000302</a:ObjectID>
-<a:Name>父分类编码</a:Name>
-<a:Code>parent_code</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>父分类稳定编码，空表示来源根分类；旧全局类别为空</a:Comment>
-<a:DataType>VA100</a:DataType>
-<a:Length>100</a:Length>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211303">
-<a:ObjectID>20261211-4000-8000-0000-000000000303</a:ObjectID>
-<a:Name>树编码</a:Name>
-<a:Code>tree_code</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>来源内路径编码，由注册同步维护；旧全局类别为空</a:Comment>
-<a:DataType>VA150</a:DataType>
-<a:Length>150</a:Length>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211304">
-<a:ObjectID>20261211-4000-8000-0000-000000000304</a:ObjectID>
-<a:Name>外部注册</a:Name>
-<a:Code>external</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>是否由 alarm 等外部来源注册；为 true 时 msg 页面只读</a:Comment>
-<a:DefaultValue>false</a:DefaultValue>
-<a:DataType>BL</a:DataType>
-<a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211305">
-<a:ObjectID>20261211-4000-8000-0000-000000000305</a:ObjectID>
-<a:Name>已归档</a:Name>
-<a:Code>archived</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>归档标记；保留消息和历史投递外键，不再用于新配置</a:Comment>
-<a:DefaultValue>false</a:DefaultValue>
-<a:DataType>BL</a:DataType>
 <a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
 <a:GlobalObjectID/>
 </o:EntityAttribute>
@@ -3074,7 +3020,7 @@ DAT 1792733861</a:History>
 </o:EntityAttribute>
 <o:EntityAttribute Id="o107">
 <a:ObjectID>9874B99B-5E51-42EF-B890-67240F8EE4D6</a:ObjectID>
-<a:Name>消息类别ID</a:Name>
+<a:Name>消息分类ID</a:Name>
 <a:Code>message_category_id</a:Code>
 <a:CreationDate>1790301435</a:CreationDate>
 <a:Creator>张柏子</a:Creator>
@@ -3364,32 +3310,6 @@ DAT 1792733861</a:History>
 <a:Modifier>张柏子</a:Modifier>
 <a:Comment>本次投递的级别值快照，1 最严重；旧消息为空</a:Comment>
 <a:DataType>BT</a:DataType>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211314">
-<a:ObjectID>20261211-4000-8000-0000-000000000314</a:ObjectID>
-<a:Name>分类编码快照</a:Name>
-<a:Code>category_code</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>本次投递的事件分类稳定编码快照；未分类或旧消息为空</a:Comment>
-<a:DataType>VA100</a:DataType>
-<a:Length>100</a:Length>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
-<o:EntityAttribute Id="o261211315">
-<a:ObjectID>20261211-4000-8000-0000-000000000315</a:ObjectID>
-<a:Name>分类树路径快照</a:Name>
-<a:Code>category_tree_code</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>本次投递的分类树路径快照，仅用于追溯</a:Comment>
-<a:DataType>VA150</a:DataType>
-<a:Length>150</a:Length>
 <a:GlobalObjectID/>
 </o:EntityAttribute>
 </c:Attributes>
@@ -6696,43 +6616,6 @@ DAT 1795141181</a:History>
 </o:Entity>
 </c:Entities>
 <c:Relationships>
-<o:Relationship Id="o261211360">
-<a:ObjectID>20261211-4000-8000-0000-000000000360</a:ObjectID>
-<a:Name>event_source_message_category</a:Name>
-<a:Code>fk_event_source_id__from__msg_event_source</a:Code>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:GlobalObjectID/>
-<a:Entity1ToEntity2RoleCardinality>0,n</a:Entity1ToEntity2RoleCardinality>
-<a:Entity2ToEntity1RoleCardinality>0,1</a:Entity2ToEntity1RoleCardinality>
-<c:Object1>
-<o:Entity Ref="o45"/>
-</c:Object1>
-<c:Object2>
-<o:Entity Ref="o55"/>
-</c:Object2>
-<c:Joins>
-<o:RelationshipJoin Id="o261211361">
-<a:ObjectID>20261211-4000-8000-0000-000000000361</a:ObjectID>
-<a:CreationDate>1796918400</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1796918400</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:GlobalObjectID/>
-<c:Object1>
-<o:EntityAttribute Ref="o261211301"/>
-</c:Object1>
-<c:Object2>
-<o:EntityAttribute Ref="o184"/>
-</c:Object2>
-</o:RelationshipJoin>
-</c:Joins>
-<c:ParentIdentifier>
-<o:Identifier Ref="o183"/>
-</c:ParentIdentifier>
-</o:Relationship>
 <o:Relationship Id="o261211362">
 <a:ObjectID>20261211-4000-8000-0000-000000000362</a:ObjectID>
 <a:Name>event_level_group_level</a:Name>

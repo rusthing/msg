@@ -179,8 +179,6 @@ create table msg_delivery (
    level_group_code     VARCHAR(50)          null,
    level_code           VARCHAR(50)          null,
    level_value          INT2                 null,
-   category_code        VARCHAR(100)         null,
-   category_tree_code   VARCHAR(150)         null,
    constraint PK_MSG_DELIVERY primary key (id),
    constraint AK_EVENT_CODE_AND_BUSINESS_ID_AND_BUSINESS_TRIGGER_MS_MSG_DELIVERY unique (event_code, business_id, business_trigger_ms)
 );
@@ -203,7 +201,7 @@ comment on column msg_delivery.event_source_id is
 '事件来源ID';
 
 comment on column msg_delivery.message_category_id is
-'消息类别ID';
+'消息分类ID';
 
 comment on column msg_delivery.business_id is
 '业务ID
@@ -285,8 +283,6 @@ comment on column msg_delivery.update_ms is
 comment on column msg_delivery.level_group_code is '本次投递的分级体系编码快照；旧消息为空';
 comment on column msg_delivery.level_code is '本次投递的事件级别编码快照；旧消息为空';
 comment on column msg_delivery.level_value is '本次投递的级别值快照，1 最严重；旧消息为空';
-comment on column msg_delivery.category_code is '本次投递的事件分类稳定编码快照；未分类或旧消息为空';
-comment on column msg_delivery.category_tree_code is '本次投递的分类树路径快照，仅用于追溯';
 
 /*==============================================================*/
 /* Index: msg_delivery_PK                                       */
@@ -322,13 +318,6 @@ message_category_id
 create index idx_msg_delivery_level_code on msg_delivery (
 level_group_code,
 level_code
-);
-
-/*==============================================================*/
-/* Index: idx_msg_delivery_category_code                        */
-/*==============================================================*/
-create index idx_msg_delivery_category_code on msg_delivery (
-category_code
 );
 
 /*==============================================================*/
@@ -832,7 +821,7 @@ comment on column msg_message.event_source_id is
 '事件来源ID';
 
 comment on column msg_message.category_id is
-'消息类别ID';
+'消息分类ID';
 
 comment on column msg_message.name is
 '名称
@@ -911,31 +900,28 @@ event_source_id
 /*==============================================================*/
 create table msg_message_category (
    id                   INT8                 not null,
-   event_source_id      INT8                 null,
-   code                 VARCHAR(100)         not null,
-   parent_code          VARCHAR(100)         null,
-   tree_code            VARCHAR(150)         null,
+   code                 VARCHAR(50)          not null,
    name                 VARCHAR(50)          not null,
-   remark               VARCHAR(200)         null,
-   external             BOOL                 not null default false,
-   archived             BOOL                 not null default false,
+   remark               VARCHAR(50)          null,
    creater_id           INT8                 not null,
    create_ms            INT8                 not null,
    updater_id           INT8                 not null,
    update_ms            INT8                 not null,
-   constraint PK_MSG_MESSAGE_CATEGORY primary key (id)
+   constraint PK_MSG_MESSAGE_CATEGORY primary key (id),
+   constraint AK_CODE_MSG_MESSAGE_CATEGORY unique (code),
+   constraint AK_NAME_MSG_MESSAGE_CATEGORY unique (name)
 );
 
 comment on table msg_message_category is
-'消息类别
-由客户端启动时自动注册上来';
+'消息分类
+普通消息、报警、遥测、遥控四类消息的分类字典';
 
 comment on column msg_message_category.id is
 'ID';
 
 comment on column msg_message_category.code is
 '编码
-@len 1..=100';
+@len 1..=50';
 
 comment on column msg_message_category.name is
 '名称
@@ -943,7 +929,7 @@ comment on column msg_message_category.name is
 
 comment on column msg_message_category.remark is
 '备注
-@len 0..=200';
+@len 0..=50';
 
 comment on column msg_message_category.creater_id is
 '创建者ID';
@@ -957,51 +943,11 @@ comment on column msg_message_category.updater_id is
 comment on column msg_message_category.update_ms is
 '更新时间戳';
 
-comment on column msg_message_category.event_source_id is
-'所属事件来源；空表示升级前的全局兼容类别（如固定 alarm 类别）';
-comment on column msg_message_category.parent_code is
-'父分类稳定编码，空表示来源根分类；旧全局类别为空';
-comment on column msg_message_category.tree_code is
-'来源内路径编码，由注册同步维护；旧全局类别为空';
-comment on column msg_message_category.external is
-'是否由 alarm 等外部来源注册；为 true 时 msg 页面只读';
-comment on column msg_message_category.archived is
-'归档标记；保留消息和历史投递外键，不再用于新配置';
-
--- 编码按来源隔离：来源分类走 (event_source_id, code) 唯一；
--- event_source_id 为空的旧全局类别走 code 部分唯一索引。
--- 名称唯一性交由服务层按来源/父级校验。
-
 /*==============================================================*/
 /* Index: msg_message_category_PK                               */
 /*==============================================================*/
 create unique index msg_message_category_PK on msg_message_category (
 id
-);
-
-/*==============================================================*/
-/* Index: AK_SOURCE_AND_CODE_MSG_MESSAGE_CATEGORY               */
-/*==============================================================*/
-create unique index AK_SOURCE_AND_CODE_MSG_MESSAGE_CATEGORY on msg_message_category (
-event_source_id,
-code
-);
-
-create unique index AK_GLOBAL_CODE_MSG_MESSAGE_CATEGORY on msg_message_category (
-code
-) where event_source_id is null;
-
-create index idx_msg_message_category_source_tree on msg_message_category (
-event_source_id,
-tree_code
-);
-
-/*==============================================================*/
-/* Index: idx_msg_message_category_source_parent                */
-/*==============================================================*/
-create index idx_msg_message_category_source_parent on msg_message_category (
-event_source_id,
-parent_code
 );
 
 /*==============================================================*/
@@ -1799,10 +1745,6 @@ alter table msg_target_category_channel
    add constraint fk_channel_id__from__msg_channel foreign key (channel_id)
       references msg_channel (id)
       on delete restrict on update restrict;
-
-alter table msg_message_category
-   add constraint fk_event_source_id__from__msg_event_source foreign key (event_source_id)
-      references msg_event_source (id) on delete restrict on update restrict;
 
 alter table msg_event_level
    add constraint fk_level_group_id__msg_event_level foreign key (level_group_id)

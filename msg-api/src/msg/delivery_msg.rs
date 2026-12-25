@@ -70,7 +70,7 @@ pub struct DeliveryMsg {
     pub message_id: u64,
     /// 事件来源 ID（`msg_delivery.event_source_id`）
     pub event_source_id: u64,
-    /// 消息类别 ID（`msg_delivery.message_category_id`）
+    /// 消息分类 ID（`msg_delivery.message_category_id`）
     pub message_category_id: u64,
     /// 业务 ID（`msg_delivery.business_id`）
     ///

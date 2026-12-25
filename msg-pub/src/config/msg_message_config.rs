@@ -20,19 +20,14 @@ use robotech::cst::user_id_cst::SYS_OPERATOR_USER_ID;
 use serde::{Deserialize, Serialize};
 use typed_builder::TypedBuilder;
 
-/// # 消息类别配置
+/// # 消息分类配置
 ///
-/// 对应 `msg_message_category`。类别是 msg 侧的消息分类（缓存组装时
-/// **必须有类别**，无类别的消息不会进模板缓存）。
+/// 对应 `msg_message_category`。分类是 msg 侧的消息分类（缓存组装时
+/// **必须有分类**，无分类的消息不会进模板缓存）。
 #[derive(o2o, Debug, Clone, Serialize, Deserialize, Setters, TypedBuilder)]
 #[owned_into(msg_api_client::dto::MsgMessageCategoryAddDto)]
 #[ghosts(
     id: Default::default(),
-    event_source_id: Default::default(),
-    parent_code: Default::default(),
-    tree_code: Default::default(),
-    external: Default::default(),
-    archived: Default::default(),
     _current_ms: Default::default(),
     _current_user_id: robotech::cst::user_id_cst::SYS_OPERATOR_USER_ID.into(),
 )]
@@ -60,7 +55,7 @@ pub struct MsgMessageCategoryConfig {
 pub struct MsgMessageConfig {
     /// 所属事件来源编码（须已注册，如 dtw 的 `event_source.location.code`）
     pub source_code: String,
-    /// 消息类别（按 code 幂等注册，不存在时自动创建）
+    /// 消息分类（按 code 幂等注册，不存在时自动创建）
     pub category: MsgMessageCategoryConfig,
     /// 事件编码——发布 `MessageMsg` 时填的就是它，msg-svr 按它查模板
     pub event_code: String,
@@ -128,14 +123,14 @@ fn sim_enabled_default() -> bool {
 impl MsgMessageConfig {
     /// # 组装 `MsgMessageAddDto`
     ///
-    /// `event_source_id` 为事件来源记录 ID，`category_id` 为消息类别记录 ID
+    /// `event_source_id` 为事件来源记录 ID，`category_id` 为消息分类记录 ID
     /// （都由调用方 `add` 之后从返回记录里取）。组装结果可直接交给
     /// `msg_api_client.message.add(&dto)`。
     ///
     /// ## 参数
     ///
     /// - `event_source_id`: 事件来源 ID
-    /// - `category_id`: 消息类别 ID（必填）
+    /// - `category_id`: 消息分类 ID（必填）
     pub fn to_add_dto(&self, event_source_id: u64, category_id: u64) -> MsgMessageAddDto {
         MsgMessageAddDto {
             event_source_id: Some(U64(event_source_id)),

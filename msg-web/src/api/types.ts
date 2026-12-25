@@ -94,20 +94,12 @@ export interface MsgEventSourceVo extends AuditFields {
   remark?: string;
 }
 
-/** # 事件分类（原消息类别；全局类别为历史兼容） */
+/** # 消息分类（普通消息、报警、遥测、遥控） */
 export interface MsgMessageCategoryVo extends AuditFields {
   id: Id;
   code: string;
   name: string;
   remark?: string;
-  /** 所属事件来源；空表示升级前的全局兼容类别 */
-  eventSourceId?: Id;
-  /** 父分类稳定编码；空表示来源根分类 */
-  parentCode?: string;
-  /** 来源内路径编码；旧全局类别为空 */
-  treeCode?: string;
-  external: boolean;
-  archived: boolean;
 }
 
 /** # 事件分级体系 */
@@ -212,10 +204,6 @@ export interface MsgDeliveryVo extends AuditFields {
   levelCode?: string;
   /** 本次投递的级别值快照，1 最严重；旧消息为空 */
   levelValue?: number;
-  /** 本次投递的事件分类稳定编码快照；未分类或旧消息为空 */
-  categoryCode?: string;
-  /** 本次投递的分类树路径快照，仅用于追溯 */
-  categoryTreeCode?: string;
   businessId: Id;
   businessTriggerMs: Id;
   receiveMs: Id;

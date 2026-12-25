@@ -19,10 +19,10 @@ describe("msg 页面注册表", () => {
     expect(Object.keys(PAGE_COMPONENTS)).toHaveLength(ENTITIES.length + 1);
   });
 
-  it("隐藏分级体系和旧事件分类链接仍有标题/组件", () => {
+  it("隐藏分级体系和旧消息分类链接仍有标题/组件", () => {
     expect(PAGE_COMPONENTS["event-level-group"]).toBeTruthy();
     expect(titleOfPath("/event-level-group")).toBe("事件分级体系");
-    expect(titleOfPath("/event-category")).toBe("事件分类");
+    expect(titleOfPath("/event-category")).toBe("消息分类");
   });
   const manifest = JSON.parse(
     readFileSync(fileURLToPath(new URL("../../../data/page-components.json", import.meta.url)), "utf8"),

@@ -38,6 +38,6 @@ export function titleOfPath(pathname: string, menus: AdmMenuVo[] = []): string {
   if (matched) return matched.name;
 
   const slug = normalized.split("/").filter(Boolean).pop() ?? "";
-  if (slug === "event-category") return "事件分类";
+  if (slug === "event-category") return "消息分类";
   return ENTITIES.find((item) => item.key === slug)?.title ?? "消息中心";
 }

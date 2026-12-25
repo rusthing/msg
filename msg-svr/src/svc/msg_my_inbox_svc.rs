@@ -44,7 +44,7 @@ impl MyInboxKind {
             "" | "message" | "normal" => Ok(Self::Message),
             "alarm" => Ok(Self::Alarm),
             other => Err(SvcError::Runtime(anyhow::anyhow!(
-                "未知的消息类别 `{other}`，只支持 message / alarm"
+                "未知的消息分类 `{other}`，只支持 message / alarm"
             ))),
         }
     }
@@ -288,27 +288,16 @@ impl Classification {
             .filter(|row| row.code == ALARM_SOURCE_CODE)
             .map(|row| row.id)
             .collect::<Vec<_>>();
+        let alarm_category_ids = categories
+            .iter()
+            .filter(|row| row.code == ALARM_CATEGORY_CODE)
+            .map(|row| row.id)
+            .collect::<Vec<_>>();
         let locator_category_ids = categories
             .iter()
             .filter(|row| row.code == LOCATOR_CATEGORY_CODE)
             .map(|row| row.id)
             .collect::<Vec<_>>();
-
-        // 类别父子关系保存的是 parent_code，且 code 只在同一来源内唯一。
-        // 与消息缓存、实时通知共用同一套 (event_source_id, code) 子树规则。
-        let alarm_category_ids = crate::wkr::desktop::alarm_category_ids(
-            categories.iter().map(|row| {
-                (
-                    row.id,
-                    row.event_source_id,
-                    row.code.clone(),
-                    row.parent_code.clone(),
-                )
-            }),
-            &alarm_source_ids.iter().copied().collect::<HashSet<_>>(),
-        )
-        .into_iter()
-        .collect();
 
         Ok(Self {
             alarm_category_ids,

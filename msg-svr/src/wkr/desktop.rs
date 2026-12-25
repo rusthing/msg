@@ -8,7 +8,6 @@ use crate::mo::{msg_delivery, msg_event_source, msg_message_category};
 use msg_api::msg::DeliveryMsg;
 use serde::Serialize;
 use sea_orm::DatabaseConnection;
-use std::collections::HashSet;
 
 /// 桌面推送的 SSE 事件名：浏览器用 `addEventListener` 订阅这个名称。
 pub const DESKTOP_EVENT_NAME: &str = "desktop-notification";
@@ -31,7 +30,7 @@ pub struct DesktopPush {
     send_ms: u64,
 }
 
-/// 报警口径与个人收件箱保持一致：报警类别/来源/事件码，或报警级别分组快照。
+/// 报警口径与个人收件箱保持一致：报警分类/来源/事件码，或报警级别分组快照。
 pub fn kind_of(
     category_code: &str,
     source_code: &str,
@@ -46,42 +45,6 @@ pub fn kind_of(
     } else {
         "message"
     }
-}
-
-/// 计算 alarm 类别及其全部后代。`(event_source_id, code)` 是来源内唯一键；
-/// `None` 表示升级前的全局兼容类别，不能和某来源的同名分类合并。
-pub fn alarm_category_ids<I>(rows: I, alarm_source_ids: &HashSet<i64>) -> HashSet<i64>
-where
-    I: IntoIterator<Item = (i64, Option<i64>, String, Option<String>)>,
-{
-    let rows = rows.into_iter().collect::<Vec<_>>();
-    let mut alarm_keys = HashSet::new();
-    for (_, source_id, code, _) in &rows {
-        if code == "alarm" || source_id.is_some_and(|source| alarm_source_ids.contains(&source)) {
-            alarm_keys.insert((*source_id, code.clone()));
-        }
-    }
-    loop {
-        let before = alarm_keys.len();
-        for (_, source_id, code, parent_code) in &rows {
-            let Some(parent_code) = parent_code.as_deref() else {
-                continue;
-            };
-            if alarm_keys.contains(&(*source_id, parent_code.to_string())) {
-                alarm_keys.insert((*source_id, code.clone()));
-            }
-        }
-        if alarm_keys.len() == before {
-            break;
-        }
-    }
-    rows.into_iter()
-        .filter(|(_, source_id, code, _)| {
-            alarm_keys.contains(&(*source_id, code.clone()))
-                || source_id.is_some_and(|source| alarm_source_ids.contains(&source))
-        })
-        .map(|(id, _, _, _)| id)
-        .collect()
 }
 
 /// 与历史收件箱共用的报警判定，避免实时帧和刷新后的分类不一致。
@@ -208,26 +171,7 @@ impl DesktopPush {
 
 #[cfg(test)]
 mod tests {
-    use super::{alarm_category_ids, is_alarm_event};
-    use std::collections::HashSet;
-
-    #[test]
-    fn alarm_subtree_is_scoped_by_event_source() {
-        let rows = vec![
-            (1, None, "alarm".to_string(), None),
-            (6, Some(10), "alarm".to_string(), None),
-            (2, Some(10), "region".to_string(), Some("alarm".to_string())),
-            (3, Some(20), "region".to_string(), None),
-            (4, Some(20), "enter".to_string(), Some("region".to_string())),
-            (5, Some(30), "device".to_string(), None),
-        ];
-        let ids = alarm_category_ids(rows, &HashSet::from([30]));
-        assert!(ids.contains(&1));
-        assert!(ids.contains(&2));
-        assert!(!ids.contains(&3));
-        assert!(!ids.contains(&4));
-        assert!(ids.contains(&5));
-    }
+    use super::is_alarm_event;
 
     #[test]
     fn classifies_alarm_by_stable_semantics_not_title() {
@@ -250,7 +194,7 @@ mod tests {
 
     #[test]
     fn keeps_ordinary_messages_out_of_alarm_widget() {
-        assert!(!is_alarm_event("notice", "system", "system.notice", None));
+        assert!(!is_alarm_event("normal", "smw", "smw.task.remind", None));
         assert!(!is_alarm_event(
             "check",
             "dcc",
@@ -258,6 +202,6 @@ mod tests {
             Some("custom_business_level")
         ));
         // 标题里出现“报警”不是分类依据，避免普通公告被误报。
-        assert!(!is_alarm_event("notice", "system", "system.notice", None));
+        assert!(!is_alarm_event("normal", "system", "system.notice", None));
     }
 }

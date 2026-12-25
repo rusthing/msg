@@ -87,7 +87,7 @@ type FilterDraft = Record<string, string | number | boolean | undefined>;
 /**
  * 列的默认列筛选口径。
  *
- * 只按「这一列的 kind 能不能翻译成一个数据库列条件」推断：外键、分类编码、
+ * 只按「这一列的 kind 能不能翻译成一个数据库列条件」推断：外键、
  * 模板/JSON 这类没有稳定等值语义的列不默认挂，需要时在实体元数据上显式声明。
  */
 function defaultColumnFilter(field: FieldConfig): boolean | SpecColumnFilter | undefined {
@@ -408,123 +408,6 @@ function renderDetailValue(
   return renderCell(field, record, refOptions);
 }
 
-/** 分类筛选的内部值：来源 ID + 稳定 code；仅用于在字典里定位节点，不会作为查询值提交。 */
-const CATEGORY_TOKEN_SEP = '\u001f';
-
-function categorySourceId(row: MsgRow): string {
-  return row.eventSourceId === undefined || row.eventSourceId === null ? '' : String(row.eventSourceId);
-}
-
-function categoryToken(row: MsgRow): string {
-  return `${categorySourceId(row)}${CATEGORY_TOKEN_SEP}${String(row.code ?? '')}`;
-}
-
-function parseCategoryToken(token: string): { sourceId: string; code: string } {
-  const at = token.indexOf(CATEGORY_TOKEN_SEP);
-  if (at < 0) {
-    return { sourceId: '', code: token };
-  }
-  return { sourceId: token.slice(0, at), code: token.slice(at + 1) };
-}
-
-interface CategoryFilterOption {
-  value: string;
-  label: string;
-}
-
-/** 来源 / 分类名称路径（带层级缩进），末尾附稳定 code，便于确认快照匹配值。 */
-function buildCategoryFilterOptions(
-  rows: MsgRow[],
-  sources: MsgRow[],
-  activeSourceId: string,
-): CategoryFilterOption[] {
-  const sourceNames = new Map(
-    sources.map((source) => [String(source.id), String(source.name || source.code || source.id)]),
-  );
-  const bySourceAndCode = new Map<string, MsgRow>();
-  for (const row of rows) {
-    const code = String(row.code ?? '');
-    if (code) {
-      bySourceAndCode.set(`${categorySourceId(row)}${CATEGORY_TOKEN_SEP}${code}`, row);
-    }
-  }
-
-  const pathNames = (row: MsgRow): string[] => {
-    const names: string[] = [];
-    let current: MsgRow | undefined = row;
-    const visited = new Set<string>();
-    while (current) {
-      const code = String(current.code ?? '');
-      const key = `${categorySourceId(current)}${CATEGORY_TOKEN_SEP}${code}`;
-      if (visited.has(key)) {
-        break;
-      }
-      visited.add(key);
-      names.unshift(String(current.name || code));
-      const parentCode: string = current.parentCode ? String(current.parentCode) : '';
-      current = parentCode
-        ? bySourceAndCode.get(`${categorySourceId(current)}${CATEGORY_TOKEN_SEP}${parentCode}`)
-        : undefined;
-    }
-    return names;
-  };
-
-  return rows
-    .filter((row) => {
-      const sourceId = categorySourceId(row);
-      // 全局兼容分类在「全部来源」下可选；进入具体来源后只看该来源的分类。
-      return !activeSourceId || sourceId === activeSourceId;
-    })
-    .map((row) => {
-      const sourceId = categorySourceId(row);
-      const sourceName = sourceId ? sourceNames.get(sourceId) ?? sourceId : '全局兼容';
-      const path = pathNames(row);
-      const depth = Math.max(0, path.length - 1);
-      const code = String(row.code ?? '');
-      return {
-        value: categoryToken(row),
-        label: `${sourceName} / ${'　'.repeat(depth)}${path.join(' / ')}（${code}）`,
-      };
-    })
-    .sort((left, right) => left.label.localeCompare(right.label));
-}
-
-/** 按选中节点的 treeCode 展开同来源子孙；无 treeCode 的全局/历史节点只匹配自身 code。 */
-function categorySubtreeCodes(
-  rows: MsgRow[],
-  token: string,
-): { sourceId: string; codes: string[] } {
-  const picked = parseCategoryToken(token);
-  const selected = rows.find(
-    (row) => categorySourceId(row) === picked.sourceId && String(row.code ?? '') === picked.code,
-  );
-  if (!selected) {
-    return { sourceId: picked.sourceId, codes: picked.code ? [picked.code] : [] };
-  }
-  const prefix = selected.treeCode ? String(selected.treeCode) : '';
-  const sameSource = rows.filter((row) => categorySourceId(row) === picked.sourceId);
-  const codes = sameSource
-    .filter((row) => {
-      const code = String(row.code ?? '');
-      if (!code) {
-        return false;
-      }
-      if (code === picked.code) {
-        return true;
-      }
-      const treeCode = row.treeCode ? String(row.treeCode) : '';
-      const extraLength = treeCode.length - prefix.length;
-      return Boolean(
-        prefix &&
-          extraLength > 0 &&
-          extraLength % 3 === 0 &&
-          treeCode.startsWith(prefix),
-      );
-    })
-    .map((row) => String(row.code));
-  return { sourceId: picked.sourceId, codes: [...new Set(codes)] };
-}
-
 /** 把外键选项折成选择面板需要的目录结构：无左树、无分组，只有可搜索的表格行。 */
 function refBundle(options: EntitySelectOption[]): DirectoryBundle {
   const entries = options
@@ -669,7 +552,7 @@ export default function EntityPage({
       config.fields
         .filter(
           (field) =>
-            (field.kind === 'ref' || field.kind === 'categoryCode') &&
+            field.kind === 'ref' &&
             field.ref &&
             !fixedKeys.includes(field.key),
         )
@@ -677,7 +560,7 @@ export default function EntityPage({
     [config.fields, fixedKeys],
   );
   // 当前页记录一并交给选项层：批量映射没覆盖到的外键 ID 会按主键补查，
-  // 避免生产环境「消息类别」这类列退化成一串短 ID
+  // 避免生产环境「消息分类」这类列退化成一串短 ID
   const refOptions = useRefOptions(refKeys, data.list, config.fields);
 
   /**
@@ -794,26 +677,6 @@ export default function EntityPage({
         continue;
       }
       const key = paramKey(field.key);
-      if (field.kind === 'categoryCode') {
-        const categoryRows = field.ref
-          ? [...(refOptions[field.ref]?.byId.values() ?? [])]
-          : [];
-        const { sourceId, codes } = categorySubtreeCodes(categoryRows, String(value));
-        if (codes.length) {
-          // SearchParams 识别 camelCase 字段；IN 的每个值使用 field-N 槽位。
-          params[`${key}-op`] = 'il';
-          codes.forEach((code, index) => {
-            params[`${key}-${index}`] = code;
-          });
-        } else {
-          params[`${key}-op`] = 'af';
-        }
-        // 全部来源视图下，不同来源可能有相同 code；补上来源条件避免跨来源误命中。
-        if (sourceId && sourceField) {
-          params[paramKey(sourceField)] = sourceId;
-        }
-        continue;
-      }
       // 原生 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
       params[key] = field.kind === 'bool' ? value === 'true' || value === true : value;
     }
@@ -828,17 +691,10 @@ export default function EntityPage({
     applyFilters({}, '', activeSourceId, [], {});
   };
 
-  /** 来源切换立即重查；分类子树属于特定来源，必须清掉，其他条件保留并回到第 1 页 */
+  /** 来源切换立即重查，其他条件保留并回到第 1 页 */
   const changeSource = (sourceId: string) => {
-    const nextDraft = { ...draft };
-    for (const field of searchFields) {
-      if (field.kind === 'categoryCode') {
-        nextDraft[field.key] = undefined;
-      }
-    }
-    setDraft(nextDraft);
     setActiveSourceId(sourceId);
-    applyFilters(nextDraft, keyword, sourceId);
+    applyFilters(draft, keyword, sourceId);
   };
 
   /** 固定条件本身变了（如主从页切到另一条消息）：保留当前筛选，但按新条件重查 */
@@ -1137,25 +993,6 @@ export default function EntityPage({
       applyFilters(nextDraft, keyword);
     };
 
-    if (field.kind === 'categoryCode') {
-      const categoryRows = field.ref
-        ? [...(refOptions[field.ref]?.byId.values() ?? [])]
-        : [];
-      const options = buildCategoryFilterOptions(categoryRows, eventSources, activeSourceId);
-      return (
-        <Select
-          {...common}
-          showSearch
-          optionFilterProp="label"
-          loading={field.ref ? refOptions[field.ref]?.loading : false}
-          value={value === undefined || value === null ? undefined : String(value)}
-          options={options}
-          popupMatchSelectWidth={false}
-          placeholder="事件分类（含子孙）"
-          onChange={(next) => commit({ [field.key]: next || undefined })}
-        />
-      );
-    }
     if (field.kind === 'select') {
       return (
         <Select

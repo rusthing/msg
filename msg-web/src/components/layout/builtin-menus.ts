@@ -10,7 +10,7 @@ const GROUPS: Array<[string, string, string, string]> = [
 const PAGES: Array<[string, string, string, string, string?]> = [
   ["001", "overview", "概览", "/", "gauge"],
   ["002001", "event-source", "事件来源", "/event-source", "list"],
-  ["002002", "message-category", "事件分类", "/message-category", "list-tree"],
+  ["002002", "message-category", "消息分类", "/message-category", "list"],
   ["002009", "event-level", "事件级别", "/event-level", "layers"],
   ["002003", "target-category", "目标类别", "/target-category", "list"],
   ["002004", "channel", "投递渠道", "/channel", "list"],
