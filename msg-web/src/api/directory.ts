@@ -6,7 +6,8 @@
  * 读不到时由上层退化为手动填写 ID，不阻塞消息目标维护。
  */
 
-import { AUTH_BASE, authHeaders, handleUnauthorized } from '../lib/auth-core';
+import { authHeaders, handleUnauthorized } from '../lib/auth-core';
+import { ADM_API_BASE } from '../lib/adm-api';
 
 /** 目录种类 */
 export type DirectoryKind = 'user' | 'role' | 'org';
@@ -119,7 +120,10 @@ async function requestList<T>(path: string, orderBy?: string): Promise<T[]> {
   const query = orderBy ? `?_orderBy=${encodeURIComponent(orderBy)}` : '';
   let response: Response;
   try {
-    response = await fetch(`${AUTH_BASE}${path}${query}`, {
+    // 目录接口在 adm-svr 的 `/adm/...` 路由下：`AUTH_BASE` 已被 auth-core 归一化成
+    // 去掉末尾 `/adm` 的服务前缀，这里必须用 `ADM_API_BASE`（`${AUTH_BASE}/adm`），
+    // 否则生产打到 `/adm-rs-svr/user/list`、开发打到 `/user/list`，两边都是 404。
+    response = await fetch(`${ADM_API_BASE}${path}${query}`, {
       headers: { Accept: 'application/json', ...authHeaders() },
     });
   } catch (error) {
