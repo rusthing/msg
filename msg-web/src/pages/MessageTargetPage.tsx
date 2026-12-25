@@ -830,7 +830,6 @@ export default function MessageTargetPage() {
         cancelText="取消"
         confirmLoading={deleting}
         width={520}
-        maskClosable={!deleting}
       >
         <div className="space-y-3">
           <p className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[12px] text-danger">

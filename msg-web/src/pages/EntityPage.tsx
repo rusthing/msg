@@ -1630,7 +1630,6 @@ export default function EntityPage({
         okText="保存"
         cancelText="取消"
         confirmLoading={saving}
-        maskClosable={!saving}
         closable={!saving}
         onOk={handleSubmit}
         onCancel={() => setFormOpen(false)}
@@ -1727,7 +1726,6 @@ export default function EntityPage({
         cancelText="取消"
         confirmLoading={deleting}
         width={520}
-        maskClosable={!deleting}
       >
         <div className="space-y-3">
           <Hint tone="danger">删除后不可恢复；如果还有其他记录在引用它，删除会被阻止，请先处理这些记录。</Hint>
