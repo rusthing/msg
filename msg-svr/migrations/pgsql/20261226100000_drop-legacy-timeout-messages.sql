@@ -53,8 +53,7 @@ delete from msg_message_target
 /* 3. 停用两条旧消息（保留行，msg_delivery 外键还在）             */
 /*==============================================================*/
 update msg_message
-   set enabled = false,
-       remark = coalesce(remark, '') || ' [超时催办改版已停用，改用原事件编码 + noticeType/noticeSeq]'
+   set enabled = false
  where event_code in ('alarm.timeout.unconfirmed', 'alarm.timeout.unhandled');
 
 -- 4) 校验：两条旧消息应 enabled=false 且无目标
