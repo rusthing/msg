@@ -16,6 +16,7 @@
 {"m":"GET","p":"/msg/event-source/search/list","a":"authz","g":"006001001"}
 {"m":"GET","p":"/msg/event-source/search/list-ex","a":"authz","g":"006001001"}
 {"m":"GET","p":"/msg/event-source/search/page","a":"authz","g":"006001001"}
+{"m":"GET","p":"/msg/event-source/search/values","a":"authz","g":"006001001"}
 {"m":"GET","p":"/msg/event-source/search/page-ex","a":"authz","g":"006001001"}
 {"m":"GET","p":"/msg/event-source/search/{id}","a":"authz","g":"006001001"}
 {"m":"POST","p":"/msg/event-source/sync","a":"authz","g":"006001001"}
@@ -40,6 +41,7 @@
 {"m":"GET","p":"/msg/event-level-group/search/list","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level-group/search/list-ex","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level-group/search/page","a":"authz","g":"006001006"}
+{"m":"GET","p":"/msg/event-level-group/search/values","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level-group/search/page-ex","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level-group/search/{id}","a":"authz","g":"006001006"}
 {"m":"POST","p":"/msg/event-level-group/sync","a":"authz","g":"006001006"}
@@ -64,6 +66,7 @@
 {"m":"GET","p":"/msg/event-group/search/list","a":"authz","g":"006001007"}
 {"m":"GET","p":"/msg/event-group/search/list-ex","a":"authz","g":"006001007"}
 {"m":"GET","p":"/msg/event-group/search/page","a":"authz","g":"006001007"}
+{"m":"GET","p":"/msg/event-group/search/values","a":"authz","g":"006001007"}
 {"m":"GET","p":"/msg/event-group/search/page-ex","a":"authz","g":"006001007"}
 {"m":"GET","p":"/msg/event-group/search/{id}","a":"authz","g":"006001007"}
 {"m":"POST","p":"/msg/event-group/sync","a":"authz","g":"006001007"}
@@ -88,6 +91,7 @@
 {"m":"GET","p":"/msg/event-level/search/list","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level/search/list-ex","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level/search/page","a":"authz","g":"006001006"}
+{"m":"GET","p":"/msg/event-level/search/values","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level/search/page-ex","a":"authz","g":"006001006"}
 {"m":"GET","p":"/msg/event-level/search/{id}","a":"authz","g":"006001006"}
 {"m":"POST","p":"/msg/event-level/sync","a":"authz","g":"006001006"}
@@ -112,6 +116,7 @@
 {"m":"GET","p":"/msg/message-category/search/list","a":"authz","g":"006001002"}
 {"m":"GET","p":"/msg/message-category/search/list-ex","a":"authz","g":"006001002"}
 {"m":"GET","p":"/msg/message-category/search/page","a":"authz","g":"006001002"}
+{"m":"GET","p":"/msg/message-category/search/values","a":"authz","g":"006001002"}
 {"m":"GET","p":"/msg/message-category/search/page-ex","a":"authz","g":"006001002"}
 {"m":"GET","p":"/msg/message-category/search/{id}","a":"authz","g":"006001002"}
 {"m":"POST","p":"/msg/message-category/sync","a":"authz","g":"006001002"}
@@ -136,6 +141,7 @@
 {"m":"GET","p":"/msg/target-category/search/list","a":"authz","g":"006001003"}
 {"m":"GET","p":"/msg/target-category/search/list-ex","a":"authz","g":"006001003"}
 {"m":"GET","p":"/msg/target-category/search/page","a":"authz","g":"006001003"}
+{"m":"GET","p":"/msg/target-category/search/values","a":"authz","g":"006001003"}
 {"m":"GET","p":"/msg/target-category/search/page-ex","a":"authz","g":"006001003"}
 {"m":"GET","p":"/msg/target-category/search/{id}","a":"authz","g":"006001003"}
 {"m":"POST","p":"/msg/target-category/sync","a":"authz","g":"006001003"}
@@ -160,6 +166,7 @@
 {"m":"GET","p":"/msg/target-category-channel/search/list","a":"authz","g":"006001004"}
 {"m":"GET","p":"/msg/target-category-channel/search/list-ex","a":"authz","g":"006001004"}
 {"m":"GET","p":"/msg/target-category-channel/search/page","a":"authz","g":"006001004"}
+{"m":"GET","p":"/msg/target-category-channel/search/values","a":"authz","g":"006001004"}
 {"m":"GET","p":"/msg/target-category-channel/search/page-ex","a":"authz","g":"006001004"}
 {"m":"GET","p":"/msg/target-category-channel/search/{id}","a":"authz","g":"006001004"}
 {"m":"POST","p":"/msg/target-category-channel/sync","a":"authz","g":"006001004"}
@@ -184,6 +191,7 @@
 {"m":"GET","p":"/msg/channel/search/list","a":"authz","g":"006001005"}
 {"m":"GET","p":"/msg/channel/search/list-ex","a":"authz","g":"006001005"}
 {"m":"GET","p":"/msg/channel/search/page","a":"authz","g":"006001005"}
+{"m":"GET","p":"/msg/channel/search/values","a":"authz","g":"006001005"}
 {"m":"GET","p":"/msg/channel/search/page-ex","a":"authz","g":"006001005"}
 {"m":"GET","p":"/msg/channel/search/{id}","a":"authz","g":"006001005"}
 {"m":"POST","p":"/msg/channel/sync","a":"authz","g":"006001005"}
@@ -208,6 +216,7 @@
 {"m":"GET","p":"/msg/message/search/list","a":"authz","g":"006002001"}
 {"m":"GET","p":"/msg/message/search/list-ex","a":"authz","g":"006002001"}
 {"m":"GET","p":"/msg/message/search/page","a":"authz","g":"006002001"}
+{"m":"GET","p":"/msg/message/search/values","a":"authz","g":"006002001"}
 {"m":"GET","p":"/msg/message/search/page-ex","a":"authz","g":"006002001"}
 {"m":"GET","p":"/msg/message/search/{id}","a":"authz","g":"006002001"}
 {"m":"POST","p":"/msg/message/sync","a":"authz","g":"006002001"}
@@ -232,6 +241,7 @@
 {"m":"GET","p":"/msg/message-queue/search/list","a":"authz","g":"006002002"}
 {"m":"GET","p":"/msg/message-queue/search/list-ex","a":"authz","g":"006002002"}
 {"m":"GET","p":"/msg/message-queue/search/page","a":"authz","g":"006002002"}
+{"m":"GET","p":"/msg/message-queue/search/values","a":"authz","g":"006002002"}
 {"m":"GET","p":"/msg/message-queue/search/page-ex","a":"authz","g":"006002002"}
 {"m":"GET","p":"/msg/message-queue/search/{id}","a":"authz","g":"006002002"}
 {"m":"POST","p":"/msg/message-queue/sync","a":"authz","g":"006002002"}
@@ -256,6 +266,7 @@
 {"m":"GET","p":"/msg/message-target/search/list","a":"authz","g":"006002003"}
 {"m":"GET","p":"/msg/message-target/search/list-ex","a":"authz","g":"006002003"}
 {"m":"GET","p":"/msg/message-target/search/page","a":"authz","g":"006002003"}
+{"m":"GET","p":"/msg/message-target/search/values","a":"authz","g":"006002003"}
 {"m":"GET","p":"/msg/message-target/search/page-ex","a":"authz","g":"006002003"}
 {"m":"GET","p":"/msg/message-target/search/{id}","a":"authz","g":"006002003"}
 {"m":"POST","p":"/msg/message-target/sync","a":"authz","g":"006002003"}
@@ -280,6 +291,7 @@
 {"m":"GET","p":"/msg/message-target-channel/search/list","a":"authz","g":"006002004"}
 {"m":"GET","p":"/msg/message-target-channel/search/list-ex","a":"authz","g":"006002004"}
 {"m":"GET","p":"/msg/message-target-channel/search/page","a":"authz","g":"006002004"}
+{"m":"GET","p":"/msg/message-target-channel/search/values","a":"authz","g":"006002004"}
 {"m":"GET","p":"/msg/message-target-channel/search/page-ex","a":"authz","g":"006002004"}
 {"m":"GET","p":"/msg/message-target-channel/search/{id}","a":"authz","g":"006002004"}
 {"m":"POST","p":"/msg/message-target-channel/sync","a":"authz","g":"006002004"}
@@ -339,6 +351,7 @@
 {"m":"GET","p":"/msg/delivery-queue/search/list","a":"authz","g":"006003003"}
 {"m":"GET","p":"/msg/delivery-queue/search/list-ex","a":"authz","g":"006003003"}
 {"m":"GET","p":"/msg/delivery-queue/search/page","a":"authz","g":"006003003"}
+{"m":"GET","p":"/msg/delivery-queue/search/values","a":"authz","g":"006003003"}
 {"m":"GET","p":"/msg/delivery-queue/search/page-ex","a":"authz","g":"006003003"}
 {"m":"GET","p":"/msg/delivery-queue/search/{id}","a":"authz","g":"006003003"}
 {"m":"POST","p":"/msg/delivery-queue/sync","a":"authz","g":"006003003"}
