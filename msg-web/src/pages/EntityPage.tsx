@@ -87,7 +87,7 @@ type FilterDraft = Record<string, string | number | boolean | undefined>;
 /**
  * 列的默认列筛选口径。
  *
- * 只按「这一列的 kind 能不能翻译成一个数据库列条件」推断：外键、
+ * 只按「这一列的 kind 能不能翻译成一个数据库列条件」推断：外键、分类编码、
  * 模板/JSON 这类没有稳定等值语义的列不默认挂，需要时在实体元数据上显式声明。
  */
 function defaultColumnFilter(field: FieldConfig): boolean | SpecColumnFilter | undefined {
@@ -560,7 +560,7 @@ export default function EntityPage({
     [config.fields, fixedKeys],
   );
   // 当前页记录一并交给选项层：批量映射没覆盖到的外键 ID 会按主键补查，
-  // 避免生产环境「消息分类」这类列退化成一串短 ID
+  // 避免生产环境「消息类别」这类列退化成一串短 ID
   const refOptions = useRefOptions(refKeys, data.list, config.fields);
 
   /**

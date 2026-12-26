@@ -310,7 +310,7 @@ const eventSource: EntityConfig = {
   fields: codeNameRemarkFields(),
 };
 
-/** # 消息分类（普通消息、报警、遥测、遥控四类消息的分类字典） */
+/** # 消息分类 */
 const messageCategory: EntityConfig = {
   key: 'message-category',
   path: '/msg/message-category',

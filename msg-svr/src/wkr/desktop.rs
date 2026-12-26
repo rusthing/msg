@@ -30,7 +30,7 @@ pub struct DesktopPush {
     send_ms: u64,
 }
 
-/// 报警口径与个人收件箱保持一致：报警分类/来源/事件码，或报警级别分组快照。
+/// 报警口径与个人收件箱保持一致：报警类别/来源/事件码，或报警级别分组快照。
 pub fn kind_of(
     category_code: &str,
     source_code: &str,
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn keeps_ordinary_messages_out_of_alarm_widget() {
-        assert!(!is_alarm_event("normal", "smw", "smw.task.remind", None));
+        assert!(!is_alarm_event("notice", "system", "system.notice", None));
         assert!(!is_alarm_event(
             "check",
             "dcc",
@@ -202,6 +202,6 @@ mod tests {
             Some("custom_business_level")
         ));
         // 标题里出现“报警”不是分类依据，避免普通公告被误报。
-        assert!(!is_alarm_event("normal", "system", "system.notice", None));
+        assert!(!is_alarm_event("notice", "system", "system.notice", None));
     }
 }

@@ -94,7 +94,7 @@ export interface MsgEventSourceVo extends AuditFields {
   remark?: string;
 }
 
-/** # 消息分类（普通消息、报警、遥测、遥控） */
+/** # 消息分类 */
 export interface MsgMessageCategoryVo extends AuditFields {
   id: Id;
   code: string;

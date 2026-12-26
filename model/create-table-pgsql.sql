@@ -943,6 +943,7 @@ comment on column msg_message_category.updater_id is
 comment on column msg_message_category.update_ms is
 '更新时间戳';
 
+
 /*==============================================================*/
 /* Index: msg_message_category_PK                               */
 /*==============================================================*/
