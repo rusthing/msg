@@ -38,6 +38,7 @@ import { loadDirectory, type DirectoryEntry, type DirectoryKind } from '../api/d
 import type { Row } from '../api/types';
 import { DirectoryPicker } from '../components/picker/directory-picker';
 import SourceTabs, { ALL_SOURCES } from '../components/SourceTabs';
+import { columnValuesLoader } from '@/lib/crud-api';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useAsync } from '@/lib/useAsync';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
@@ -607,6 +608,12 @@ export default function MessageTargetPage() {
   const someVisibleSelected =
     visibleSelectedCount > 0 && visibleSelectedCount < visibleMessages.length;
 
+  /** 列数据库值筛选在当前选中消息范围内取目标类别；与列表的 message_id 范围同口径 */
+  const loadColumnValues = useMemo(
+    () => columnValuesLoader('/msg/message-target', messageScopeParams(selectedMessageIds)),
+    [selectedMessageIds],
+  );
+
   // 右栏表格状态：列筛选、排序、已选目标行（跨页保留）
   const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   const [sorts, setSorts] = useState<SpecSort[]>([]);
@@ -884,7 +891,7 @@ export default function MessageTargetPage() {
         title: '目标类别',
         dataIndex: 'targetCategoryId',
         sortable: false,
-        filter: { field: 'target_category_id', options: categoryFilterOptions },
+        filter: { field: 'target_category_id', options: categoryFilterOptions, dbValues: true },
         render: (value: unknown) => {
           const id = String(value ?? '');
           const category = categoryRows.get(id);
@@ -1731,6 +1738,7 @@ export default function MessageTargetPage() {
                     onSortsChange={handleSortsChange}
                     columnFilters={columnFilters}
                     onColumnFiltersChange={handleColumnFiltersChange}
+                    loadColumnValues={loadColumnValues}
                     toolbarLeft={
                       <ResetFiltersButton
                         onReset={resetColumnQuery}
