@@ -14,6 +14,7 @@ function entityComponent(key: string): ComponentType {
 }
 
 const eventSourcePage = entityComponent("event-source");
+const eventGroupPage = entityComponent("event-group");
 const messageCategoryPage = entityComponent("message-category");
 const eventLevelGroupPage = entityComponent("event-level-group");
 const targetCategoryPage = entityComponent("target-category");
@@ -33,6 +34,7 @@ const deliveryQueuePage = entityComponent("delivery-queue");
 export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   overview: Dashboard,
   "event-source": eventSourcePage,
+  "event-group": eventGroupPage,
   "message-category": messageCategoryPage,
   "event-level-group": eventLevelGroupPage,
   "event-level": EventLevelPage,
@@ -54,6 +56,7 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
 /** 页面查询 URN 使用真实 /page（delivery 使用实际 search/page）。 */
 export const PAGE_PERMS: Record<string, string> = {
   "event-source": "GET:/msg/event-source/page",
+  "event-group": "GET:/msg/event-group/page",
   "message-category": "GET:/msg/message-category/page",
   "event-level-group": "GET:/msg/event-level-group/page",
   "event-level": "GET:/msg/event-level/page",

@@ -7,6 +7,7 @@ pub use super::msg_delivery_channel::Entity as MsgDeliveryChannel;
 pub use super::msg_delivery_channel_log::Entity as MsgDeliveryChannelLog;
 pub use super::msg_delivery_queue::Entity as MsgDeliveryQueue;
 pub use super::msg_delivery_target::Entity as MsgDeliveryTarget;
+pub use super::msg_event_group::Entity as MsgEventGroup;
 pub use super::msg_event_level::Entity as MsgEventLevel;
 pub use super::msg_event_level_group::Entity as MsgEventLevelGroup;
 pub use super::msg_event_source::Entity as MsgEventSource;

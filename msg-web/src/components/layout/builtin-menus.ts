@@ -12,6 +12,7 @@ const PAGES: Array<[string, string, string, string, string?]> = [
   ["002001", "event-source", "事件来源", "/event-source", "list"],
   ["002002", "message-category", "消息分类", "/message-category", "list"],
   ["002009", "event-level", "事件级别", "/event-level", "layers"],
+  ["002010", "event-group", "事件分组", "/event-group", "layers"],
   ["002003", "target-category", "目标类别", "/target-category", "list"],
   ["002004", "channel", "投递渠道", "/channel", "list"],
   ["002005", "message", "消息定义", "/message", "list"],
@@ -65,6 +66,7 @@ export const BUILTIN_MENUS: AdmMenuContract[] = [
 export const BUILTIN_PERM_URNS = [
   "GET:/msg/event-source/page",
   "GET:/msg/message-category/page",
+  "GET:/msg/event-group/page",
   "GET:/msg/event-level-group/page",
   "GET:/msg/event-level/page",
   "GET:/msg/target-category/page",

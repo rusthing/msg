@@ -5,6 +5,7 @@ pub mod msg_delivery_channel_log_ctrl;
 pub mod msg_delivery_ctrl;
 pub mod msg_delivery_queue_ctrl;
 pub mod msg_delivery_target_ctrl;
+pub mod msg_event_group_ctrl;
 pub mod msg_event_level_ctrl;
 pub mod msg_event_level_group_ctrl;
 pub mod msg_event_source_ctrl;

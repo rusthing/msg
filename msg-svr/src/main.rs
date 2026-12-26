@@ -28,7 +28,7 @@ async fn setup(
     // cargo 察觉（该文件还不是本 crate 的依赖），产物 md5 不变，看起来「编译成功」
     // 但线上跑不到新迁移。往 `migrations/pgsql` 加文件后，顺手改一下本文件
     // （例如把本注释的改动带上）逼它重新展开宏。
-    // 最近一次新增/变更迁移：20261226100000_drop-legacy-timeout-messages.sql（旧催办消息停用）
+    // 最近一次新增/变更迁移：20261226160000_event-group.sql（新增事件分组并挂到消息定义）
     db_migrate!(db_url);
 
     setup_id_worker(app_config.id_worker.clone(), changed).await?;

@@ -8,6 +8,7 @@
     "delivery-channel-log",
     "delivery-queue",
     "delivery-target",
+    "event-group",
     "event-level",
     "event-level-group",
     "event-source",

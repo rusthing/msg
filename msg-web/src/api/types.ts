@@ -102,6 +102,19 @@ export interface MsgMessageCategoryVo extends AuditFields {
   remark?: string;
 }
 
+/** # 事件分组 */
+export interface MsgEventGroupVo extends AuditFields {
+  id: Id;
+  eventSourceId: Id;
+  code: string;
+  name: string;
+  remark?: string;
+  parentCode?: string;
+  treeCode?: string;
+  external: boolean;
+  archived: boolean;
+}
+
 /** # 事件分级体系 */
 export interface MsgEventLevelGroupVo extends AuditFields {
   id: Id;
@@ -152,6 +165,7 @@ export interface MsgMessageVo extends AuditFields {
   id: Id;
   eventSourceId: Id;
   categoryId: Id;
+  eventGroupId?: Id;
   eventCode: string;
   name: string;
   persisted: boolean;

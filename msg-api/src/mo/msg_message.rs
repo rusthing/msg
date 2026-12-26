@@ -11,6 +11,8 @@ pub struct Model {
     pub id: i64,
     pub event_source_id: i64,
     pub category_id: i64,
+    /// 事件分组ID；空表示未分组，必须与事件来源一致
+    pub event_group_id: Option<i64>,
     #[sea_orm(unique)]
     pub name: String,
     #[sea_orm(unique)]
@@ -47,6 +49,14 @@ pub struct Model {
         on_delete = "Restrict"
     )]
     pub msg_message_category: BelongsTo<super::msg_message_category::Entity>,
+    #[sea_orm(
+        belongs_to,
+        from = "event_group_id",
+        to = "id",
+        on_update = "Restrict",
+        on_delete = "Restrict"
+    )]
+    pub msg_event_group: BelongsTo<Option<super::msg_event_group::Entity>>,
     #[sea_orm(has_many)]
     pub msg_message_targets: HasMany<super::msg_message_target::Entity>,
 }

@@ -21,6 +21,8 @@ pub struct Model {
     #[sea_orm(has_many)]
     pub msg_deliveries: HasMany<super::msg_delivery::Entity>,
     #[sea_orm(has_many)]
+    pub msg_event_groups: HasMany<super::msg_event_group::Entity>,
+    #[sea_orm(has_many)]
     pub msg_messages: HasMany<super::msg_message::Entity>,
 }
 

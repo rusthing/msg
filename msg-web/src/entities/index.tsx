@@ -29,6 +29,7 @@ import {
   FileText,
   Flag,
   Link2,
+  ListTree,
   MessageSquare,
   Send,
   ListChecks,
@@ -323,6 +324,55 @@ const messageCategory: EntityConfig = {
   fields: codeNameRemarkFields(),
 };
 
+/** # 事件分组 */
+const eventGroup: EntityConfig = {
+  key: 'event-group',
+  path: '/msg/event-group',
+  name: '事件分组',
+  title: '事件分组',
+  desc: '按事件来源隔离的业务分组；外部来源可按稳定编码注册，外部注册记录只读',
+  icon: <ListTree size={16} />,
+  group: 'definition',
+  sourceField: 'eventSourceId',
+  hideUpdateTime: true,
+  modalWidth: 720,
+  fields: [
+    {
+      key: 'eventSourceId',
+      label: '事件来源',
+      kind: 'ref',
+      ref: 'event-source',
+      width: 160,
+      required: true,
+      searchable: true,
+    },
+    { key: 'code', label: '分组编码', kind: 'text', width: 180, required: true, searchable: true, maxLength: 100 },
+    { key: 'name', label: '分组名称', kind: 'text', width: 180, required: true, searchable: true, maxLength: 50 },
+    {
+      key: 'parentCode',
+      label: '父分组编码',
+      kind: 'text',
+      width: 180,
+      maxLength: 100,
+      searchable: true,
+      tip: '同一事件来源下父分组的稳定编码；空表示根分组',
+    },
+    {
+      key: 'treeCode',
+      label: '路径编码',
+      kind: 'text',
+      width: 180,
+      maxLength: 150,
+      tip: '来源内路径编码；外部注册时由来源系统给出，本地分组可留空',
+    },
+    { key: 'remark', label: '备注', kind: 'text', width: 200, maxLength: 200, ellipsis: true },
+    { key: 'external', label: '外部注册', kind: 'bool', width: 100, inForm: false, readOnly: true },
+    { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
+  ],
+  canEdit: (record) => !record.external,
+  canDelete: (record) => !record.external,
+};
+
 /** # 事件分级体系：独立路由保留，菜单合并到「事件级别」主从页 */
 export const eventLevelGroup: EntityConfig = {
   key: 'event-level-group',
@@ -489,6 +539,18 @@ const message: EntityConfig = {
       width: 150,
       required: true,
       searchable: true,
+    },
+    {
+      key: 'eventGroupId',
+      label: '事件分组',
+      kind: 'ref',
+      ref: 'event-group',
+      width: 150,
+      required: false,
+      nullable: true,
+      searchable: true,
+      dependsOn: 'eventSourceId',
+      tip: '可选：按事件来源下的事件分组归类，留空表示未分组',
     },
     { key: 'persisted', label: '持久化', kind: 'bool', defaultValue: true, dbDefault: true, inTable: false, tip: '不保存时不会留下投递记录，出问题只能查日志' },
     {
@@ -1046,6 +1108,7 @@ const deliveryQueue: EntityConfig = {
 export const ENTITIES: EntityConfig[] = [
   eventSource,
   messageCategory,
+  eventGroup,
   eventLevelGroup,
   eventLevel,
   targetCategory,
