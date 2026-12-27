@@ -206,6 +206,19 @@ export interface RowActionContext {
   }) => void;
 }
 
+/** # 组合列声明：一列展示、筛选并按整组排序的多个字段 */
+export interface ColumnGroupConfig {
+  /**
+   * 列内字段 key，顺序即列标题、筛选子项、单元格展示顺序与升降序字段顺序。
+   *
+   * 第一个字段作为列的主键与单元格首行（通常是名称）；标题默认按这些字段的
+   * label 用 ` / ` 拼接，也可用 `title` 显式覆盖。
+   */
+  fields: string[];
+  /** 显式标题；默认按字段展示顺序拼接 label */
+  title?: string;
+}
+
 /** # 一个实体的完整元数据 */
 export interface EntityConfig {
   /** 路由段，同时是 `/msg/{key}` 的最后一段 */
@@ -224,6 +237,13 @@ export interface EntityConfig {
   group: EntityGroup;
   /** 业务字段（审计列由 EntityPage 统一追加，不写在这里） */
   fields: FieldConfig[];
+  /**
+   * 组合列声明：把多个字段合并成表格里的一列（名称 / 编码 等）。
+   *
+   * 成员字段仍保留在表单与详情中，但列表中只由组合列展示一次；列标题、筛选、
+   * 展示顺序与整组升降序都由 `fields` 的顺序派生，必须与 `fields` 展示顺序一致。
+   */
+  columnGroups?: ColumnGroupConfig[];
   /**
    * 分页是否走 `{path}/search/page`（Bean Searcher）。
    * 仅需要 `field-op=il` + 多值条件的实体开启；默认仍走 `{path}/page`。
@@ -309,6 +329,7 @@ const eventSource: EntityConfig = {
   group: 'definition',
   hideUpdateTime: true,
   fields: codeNameRemarkFields(),
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 消息分类 */
@@ -322,6 +343,7 @@ const messageCategory: EntityConfig = {
   group: 'definition',
   hideUpdateTime: true,
   fields: codeNameRemarkFields(),
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 事件分组 */
@@ -369,6 +391,7 @@ const eventGroup: EntityConfig = {
     { key: 'external', label: '外部注册', kind: 'bool', width: 100, inForm: false, readOnly: true },
     { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
   canEdit: (record) => !record.external,
   canDelete: (record) => !record.external,
 };
@@ -390,6 +413,7 @@ export const eventLevelGroup: EntityConfig = {
     { key: 'external', label: '外部注册', kind: 'bool', width: 100, defaultValue: false, dbDefault: true, inForm: false },
     { key: 'archived', label: '已归档', kind: 'bool', width: 90, defaultValue: false, dbDefault: true, readOnly: true },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 事件级别（只读主从页；此配置用于路由、引用映射与详情字段） */
@@ -426,6 +450,7 @@ const eventLevel: EntityConfig = {
     { key: 'external', label: '外部注册', kind: 'bool', width: 100, inForm: false },
     { key: 'archived', label: '归档标记', kind: 'bool', width: 90, defaultValue: false, dbDefault: true, readOnly: true },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 目标类别 */
@@ -457,6 +482,7 @@ const targetCategory: EntityConfig = {
       tip: '从发布方事件标签取目标标识的键，逗号分隔按序取第一个有值者，值内逗号分隔多个目标；空表示只用配置的目标标识',
     },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 渠道 */
@@ -598,6 +624,7 @@ const message: EntityConfig = {
     },
     { key: 'enabled', label: '启用', kind: 'bool', width: 90, defaultValue: true, switchable: true, inForm: false },
   ],
+  columnGroups: [{ fields: ['name', 'eventCode'] }],
 };
 
 /** # 消息目标 */
@@ -1075,6 +1102,7 @@ const messageQueue: EntityConfig = {
     { key: 'persisted', label: '持久化', kind: 'bool', defaultValue: true, dbDefault: true, inTable: false, tip: '持久化走 JetStream（等 ACK、重启补消费）；不持久化走 Core NATS，发出即不管送达' },
     { key: 'remark', label: '备注', kind: 'text', maxLength: 50 },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 投递队列 */
@@ -1102,6 +1130,7 @@ const deliveryQueue: EntityConfig = {
     { key: 'persisted', label: '持久化', kind: 'bool', defaultValue: false, dbDefault: true, inTable: false },
     { key: 'remark', label: '备注', kind: 'text', maxLength: 50 },
   ],
+  columnGroups: [{ fields: ['name', 'code'] }],
 };
 
 /** # 全部实体，顺序即侧边栏顺序 */

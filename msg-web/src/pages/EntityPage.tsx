@@ -70,7 +70,7 @@ import {
   type SpecSort,
 } from '../components/SpecTable';
 import { orderByParam } from "../lib/table-sort";
-import type { ColumnFilterValues } from '../components/crud/column-filter';
+import type { ColumnFilterValues, CrudColumnSubFilter } from '../components/crud/column-filter';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useDirectoryOptions } from '../hooks/useDirectoryOptions';
 import { useEventSources } from '../hooks/useEventSources';
@@ -125,6 +125,25 @@ function defaultColumnFilter(field: FieldConfig): boolean | SpecColumnFilter | u
     default:
       return undefined;
   }
+}
+
+/** 组合列里每个字段的列筛选声明：按字段自身推断，字段名统一转成后端列名 */
+function comboFilterParts(fields: FieldConfig[]): CrudColumnSubFilter[] {
+  const parts: CrudColumnSubFilter[] = [];
+  for (const field of fields) {
+    const base = defaultColumnFilter(field);
+    if (base === false || base === undefined) continue;
+    const rest: Partial<CrudColumnSubFilter> = typeof base === 'object' ? base : {};
+    parts.push({
+      ...rest,
+      label: field.label,
+      field: toSnake(field.key),
+      type: rest.type ?? 'text',
+      required: rest.required ?? field.required,
+      placeholder: rest.placeholder ?? `${field.label}包含…`,
+    });
+  }
+  return parts;
 }
 
 /** 宽控件占满一行：多行文本、模板与 JSON 挤在半栏里没法编辑 */
@@ -863,9 +882,76 @@ export default function EntityPage({
     // 名称列是身份列：统一提到最前（ID 之后）并左固定，其余列保持元数据顺序
     let nameColumn: ColumnsType<MsgRow>[number] | undefined;
 
+    // 组合列：声明里的多个字段在表格中合并成一列，第一个字段作为列主键；
+    // 其余成员不在列表里单独出列，但表单、详情、顶部等值筛选仍按原字段保留。
+    const fieldByKey = new Map(config.fields.map((field) => [field.key, field]));
+    const comboGroups = new Map<
+      string,
+      { fields: FieldConfig[]; title: string; filter: CrudColumnSubFilter[] }
+    >();
+    const comboConsumed = new Set<string>();
+    for (const group of config.columnGroups ?? []) {
+      const members = group.fields
+        .map((key) => fieldByKey.get(key))
+        .filter((member): member is FieldConfig =>
+          Boolean(member && member.inTable !== false && !fixedKeys.includes(member.key)),
+        );
+      if (members.length < 2) continue;
+      const primary = members[0];
+      comboGroups.set(primary.key, {
+        fields: members,
+        title: group.title ?? members.map((member) => member.label).join(' / '),
+        filter: comboFilterParts(members),
+      });
+      for (const member of members.slice(1)) comboConsumed.add(member.key);
+    }
+
     for (const field of config.fields) {
       // 固定条件下这一列每行都一样（子表只属于当前主记录），不重复展示
-      if (field.inTable === false || fixedKeys.includes(field.key)) {
+      if (field.inTable === false || fixedKeys.includes(field.key) || comboConsumed.has(field.key)) {
+        continue;
+      }
+      const combo = comboGroups.get(field.key);
+      if (combo) {
+        const [primary, ...rest] = combo.fields;
+        const comboColumn: ColumnsType<MsgRow>[number] = {
+          title: combo.title,
+          dataIndex: field.key,
+          width: Math.max(200, (field.width ?? 180) + 30),
+          ...(combo.filter.length
+            ? { filter: { fields: combo.filter } as SpecColumnFilter }
+            : {}),
+          ellipsis: false,
+          render: (_: unknown, record: MsgRow) => (
+            <div className="msg-combo-cell">
+              <div
+                className="msg-combo-primary"
+                title={String(record[primary.key] ?? '')}
+              >
+                {renderCell(primary, record, refOptions)}
+              </div>
+              {rest.map((member) => (
+                <div
+                  key={member.key}
+                  className="msg-combo-secondary msg-mono"
+                  title={String(record[member.key] ?? '')}
+                >
+                  {renderCell(member, record, refOptions)}
+                </div>
+              ))}
+            </div>
+          ),
+        };
+        if (
+          field.key === 'name' ||
+          field.key === 'title' ||
+          /名称|姓名|标题/.test(field.label)
+        ) {
+          comboColumn.fixed = 'left';
+          nameColumn = comboColumn;
+        } else {
+          result.push(comboColumn);
+        }
         continue;
       }
       // `title` / `eventCode` / `code` 这类主键文案也是身份列（如投递记录的「标题」）
