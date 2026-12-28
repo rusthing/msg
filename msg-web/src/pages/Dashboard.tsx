@@ -253,7 +253,7 @@ export default function Dashboard() {
         />
       )}
 
-      <StatCardRow storageKey="msg-dashboard" title="消息概览" cols="sm:grid-cols-2 xl:grid-cols-4">
+      <StatCardRow storageKey="msg-dashboard" title="消息概览">
         <StatCard
           title="消息定义"
           value={error ? '--' : data.messages}
