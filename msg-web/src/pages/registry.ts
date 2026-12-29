@@ -20,7 +20,6 @@ const eventLevelGroupPage = entityComponent("event-level-group");
 const targetCategoryPage = entityComponent("target-category");
 const channelPage = entityComponent("channel");
 const messagePage = entityComponent("message");
-const messageTargetChannelPage = entityComponent("message-target-channel");
 const targetCategoryChannelPage = entityComponent("target-category-channel");
 const deliveryPage = entityComponent("delivery");
 const deliveryTargetPage = entityComponent("delivery-target");
@@ -42,7 +41,6 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   channel: channelPage,
   message: messagePage,
   "message-target": MessageTargetPage,
-  "message-target-channel": messageTargetChannelPage,
   "target-category-channel": targetCategoryChannelPage,
   delivery: deliveryPage,
   "delivery-target": deliveryTargetPage,
@@ -64,7 +62,6 @@ export const PAGE_PERMS: Record<string, string> = {
   channel: "GET:/msg/channel/page",
   message: "GET:/msg/message/page",
   "message-target": "GET:/msg/message-target/page",
-  "message-target-channel": "GET:/msg/message-target-channel/page",
   "target-category-channel": "GET:/msg/target-category-channel/page",
   delivery: "GET:/msg/delivery/search/page",
   "delivery-target": "GET:/msg/delivery-target/page",

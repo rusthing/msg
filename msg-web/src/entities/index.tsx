@@ -664,31 +664,6 @@ const messageTarget: EntityConfig = {
   ],
 };
 
-/** # 消息目标与渠道的绑定（已并入消息目标表单，仅保留路由供接口/深链使用） */
-const messageTargetChannel: EntityConfig = {
-  key: 'message-target-channel',
-  path: '/msg/message-target-channel',
-  name: '目标渠道绑定',
-  title: '目标渠道绑定',
-  desc: '投递只认这里的显式绑定；维护入口已合并进「消息目标」的新增/编辑弹窗，本页不再出现在侧边栏',
-  icon: <Link2 size={16} />,
-  group: 'definition',
-  hideInMenu: true,
-  readOnly: true,
-  fields: [
-    {
-      key: 'messageTargetId',
-      label: '消息目标',
-      kind: 'ref',
-      ref: 'message-target',
-      width: 220,
-      required: true,
-      searchable: true,
-    },
-    { key: 'channelId', label: '渠道', kind: 'ref', ref: 'channel', width: 200, required: true, searchable: true },
-  ],
-};
-
 /** # 目标类别与渠道的绑定 */
 const targetCategoryChannel: EntityConfig = {
   key: 'target-category-channel',
@@ -1144,7 +1119,6 @@ export const ENTITIES: EntityConfig[] = [
   channel,
   message,
   messageTarget,
-  messageTargetChannel,
   targetCategoryChannel,
   delivery,
   deliveryTarget,

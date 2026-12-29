@@ -8,7 +8,6 @@
 {"a": "msg", "t": "002004", "c": "channel", "n": "投递渠道", "p": "/channel", "cp": "channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002005", "c": "message", "n": "消息定义", "p": "/message", "cp": "message", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002006", "c": "message-target", "n": "消息目标", "p": "/message-target", "cp": "message-target", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002007", "c": "message-target-channel", "n": "目标渠道绑定", "p": "/message-target-channel", "cp": "message-target-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002008", "c": "target-category-channel", "n": "默认渠道集", "p": "/target-category-channel", "cp": "target-category-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "003", "c": "delivery-chain", "n": "投递链路", "p": "/delivery", "cp": null, "lt": 1, "ic": "send", "v": true, "k": false, "en": true, "rm": "投递记录 / 投递目标 / 投递渠道任务 / 渠道投递日志 / 死信"}
 {"a": "msg", "t": "003001", "c": "delivery", "n": "投递记录", "p": "/delivery", "cp": "delivery", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
