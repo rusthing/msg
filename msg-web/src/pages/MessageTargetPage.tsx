@@ -32,6 +32,7 @@ import { OptionButtons } from '../components/ui/OptionButtons';
 import { SplitPane } from '../components/ui/split-pane';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
 import { ExportMenu, type ExportFormat } from '@/components/crud/export-menu';
+import { listImportConfig } from '@/lib/list-import';
 import type { ColumnFilterValues } from '@/components/crud/column-filter';
 import { crudOf } from '../api/crud';
 import { loadDirectory, type DirectoryEntry, type DirectoryKind } from '../api/directory';
@@ -421,6 +422,17 @@ function MessagePicker({
 }
 
 /** # 消息目标页 */
+/** 列表导入：经 adm 代理走 IEH，逐行调用 `POST /msg/message-target`。 */
+const messageTargetImportConfig = listImportConfig({
+  prefix: '/msg/message-target',
+  title: '消息目标',
+  columns: [
+    { label: '消息ID', field: 'messageId', required: true },
+    { label: '目标类别ID', field: 'targetCategoryId', required: true },
+    { label: '目标标识', field: 'targetId' },
+  ],
+});
+
 export default function MessageTargetPage() {
   const toast = useToast();
   const { sources } = useEventSources();
@@ -1728,6 +1740,7 @@ export default function MessageTargetPage() {
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
                   <SpecTable<Row>
                     pageKey="msg-message-targets"
+                    importConfig={messageTargetImportConfig}
                     rowKey="id"
                     columns={columns}
                     dataSource={data.list}

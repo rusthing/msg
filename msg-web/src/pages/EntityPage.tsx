@@ -60,6 +60,7 @@ import type { DirectoryBundle } from '../api/directory';
 import type { EntitySelectOption } from '../components/EntitySelect';
 import { DirectoryPicker } from '../components/picker/directory-picker';
 import type { EntityConfig, FieldConfig, RowActionContext } from '../entities';
+import { listImportConfig, type ImportColumnKind, type ListImportColumn, type ListImportConfig } from '@/lib/list-import';
 import { dicOptions } from '../dic';
 import {
   SpecTable,
@@ -491,6 +492,73 @@ function DependentRefPicker({ field, form, ref, value, onChange }: DependentRefP
   );
 }
 
+/** 字段编辑方式 → IEH 导入列类型：`u64` / 毫秒时间戳按字符串传，字典枚举是整数，布尔是 0/1。 */
+function importKindOf(field: FieldConfig): ImportColumnKind | null {
+  switch (field.kind) {
+    case 'bool':
+      return 3;
+    case 'dic':
+      return 1;
+    case 'text':
+    case 'textarea':
+    case 'template':
+    case 'jsonTemplate':
+    case 'json':
+    case 'channelOptions':
+    case 'select':
+    case 'u64':
+    case 'ms':
+    case 'color':
+    case 'ref':
+    case 'subject':
+      return 0;
+  }
+}
+
+/**
+ * 由实体元数据推导导入配置：跟在表单里出现的可写字段一一对应，列名即字段中文标签。
+ *
+ * 只读实体（投递链路等由服务自动维护的表）不接导入；固定查询条件（如按分级体系
+ * 查事件级别）若不在 `fields` 里，补成必填文本列，保证导入行能落到当前父记录下。
+ */
+function buildImportConfig(config: EntityConfig, fixedFilters: QueryParams): ListImportConfig | null {
+  if (config.readOnly) {
+    return null;
+  }
+  const columns: ListImportColumn[] = [];
+  const usedLabels = new Set<string>();
+  const fieldKeys = new Set<string>();
+  for (const field of config.fields) {
+    fieldKeys.add(field.key);
+    if (field.inForm === false || field.readOnly) {
+      continue;
+    }
+    const kind = importKindOf(field);
+    if (kind === null) {
+      continue;
+    }
+    let label = field.label;
+    if (usedLabels.has(label)) {
+      label = `${field.label}（${field.key}）`;
+    }
+    usedLabels.add(label);
+    columns.push({ label, field: field.key, kind, required: Boolean(field.required) });
+  }
+  for (const [key, value] of Object.entries(fixedFilters)) {
+    if (fieldKeys.has(key) || value === undefined || value === null || value === '') {
+      continue;
+    }
+    columns.push({ label: key, field: key, kind: 0, required: true });
+  }
+  if (columns.length === 0) {
+    return null;
+  }
+  return listImportConfig({ prefix: config.path, title: config.name, columns });
+}
+
+/** 附加到 SpecTable 的导入配置：随实体与固定筛选派生。 */
+const emptyFilters: QueryParams = {};
+
 export interface EntityPageProps {
   config: EntityConfig;
   /**
@@ -523,6 +591,10 @@ export default function EntityPage({
   const isDesktop = screens.lg !== false;
   const api = useMemo(() => crudOf(config.path), [config.path]);
   const fixedKeys = useMemo(() => Object.keys(fixedFilters ?? {}), [fixedFilters]);
+  const importConfig = useMemo(
+    () => buildImportConfig(config, fixedFilters ?? emptyFilters),
+    [config, fixedFilters],
+  );
 
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<MsgRow>(
@@ -1483,6 +1555,7 @@ export default function EntityPage({
       >
         <SpecTable<MsgRow>
           pageKey={`msg-${config.key}`}
+          importConfig={importConfig}
           sorts={sorts}
           onSortsChange={(next) => {
             setSorts(next);
