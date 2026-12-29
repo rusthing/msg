@@ -1,10 +1,7 @@
-use crate::dao::{MsgMessageTargetChannelDao, MsgTargetCategoryChannelDao};
+use crate::dao::MsgMessageTargetChannelDao;
 use crate::mo::msg_message_target_channel::{
     ActiveModel as TargetChannelActiveModel, Column as TargetChannelColumn,
 };
-use crate::mo::msg_target_category_channel::Column as CategoryChannelColumn;
-use crate::vo::MsgTargetCategoryChannelVo;
-use anyhow::anyhow;
 use robotech::macros::svc;
 use sea_orm::{ActiveValue::Set, ColumnTrait, Condition};
 use std::collections::HashSet;
@@ -13,8 +10,12 @@ use std::collections::HashSet;
 ///
 /// 渠道绑定在写入这一行时一起落库：`add` / `modify` 的后置钩子与主体写在
 /// 同一个事务里，先删掉该目标原有的绑定行，再按提交的 `channelIds` 重建，
-/// 事务提交后由 `after_write` 统一刷新消息缓存。投递侧只认这些显式绑定，
-/// 不再在运行时回退到目标类别的默认渠道。
+/// 事务提交后由 `after_write` 统一刷新消息缓存。
+///
+/// 只写「显式指定」的渠道：`channelIds` 不传（或传空）表示这个目标**没指定
+/// 渠道**，此时不写绑定行，投递解析时回退到目标类别的默认渠道
+/// （`msg_target_category_channel`，`is_default` 优先）。所以后来调整默认渠道集，
+/// 对没指定渠道的目标立即生效；显式指定过的目标不受影响。
 #[svc(
     after_add = Self::sync_channels_on_add,
     after_modify = Self::sync_channels_on_modify,
@@ -24,58 +25,19 @@ use std::collections::HashSet;
 pub struct MsgMessageTargetSvc;
 
 impl MsgMessageTargetSvc {
-    /// # 解析目标最终要绑的渠道
+    /// # 去重显式指定的渠道
     ///
-    /// 显式传了 `channel_ids` 就去重后原样使用；没传（发布方自动注册）才取
-    /// 目标类别的默认渠道：`is_default` 优先，一条都没标时取该类别全部绑定。
-    /// 两端都没有时直接报错，避免建出一条永远投不出去的目标。
-    async fn resolve_channel_ids<C>(
-        channel_ids: Option<Vec<U64>>,
-        category_id: u64,
-        db: &C,
-    ) -> Result<Vec<u64>, SvcError>
-    where
-        C: ConnectionTrait + Sync,
-    {
-        let explicit: Vec<u64> = channel_ids
+    /// 只处理调用方给的那份 ID 列表，不在这里补默认渠道：默认渠道的回退发生在
+    /// 投递解析（缓存组装）时，写进绑定行就等于把「未指定」固化掉，默认渠道集
+    /// 之后改了也不会跟随。
+    fn explicit_channel_ids(channel_ids: Option<Vec<U64>>) -> Vec<u64> {
+        channel_ids
             .unwrap_or_default()
             .into_iter()
             .map(|id| id.0)
-            .collect();
-        if !explicit.is_empty() {
-            let unique: Vec<u64> = explicit
-                .into_iter()
-                .collect::<HashSet<_>>()
-                .into_iter()
-                .collect();
-            return Ok(unique);
-        }
-
-        let links = MsgTargetCategoryChannelDao::list_by_condition::<_, MsgTargetCategoryChannelVo>(
-            Condition::all().add(CategoryChannelColumn::TargetCategoryId.eq(category_id as i64)),
-            &None,
-            db,
-        )
-        .await?;
-        let defaults: Vec<u64> = links
-            .iter()
-            .filter(|link| link.is_default)
-            .map(|link| link.channel_id.0)
-            .collect();
-        let chosen = if defaults.is_empty() {
-            links
-                .into_iter()
-                .map(|link| link.channel_id.0)
-                .collect::<Vec<_>>()
-        } else {
-            defaults
-        };
-        if chosen.is_empty() {
-            return Err(SvcError::Runtime(anyhow!(
-                "目标类别 {category_id} 没有配置渠道，无法登记消息目标"
-            )));
-        }
-        Ok(chosen)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect()
     }
 
     /// # 覆盖目标的渠道绑定
@@ -112,6 +74,9 @@ impl MsgMessageTargetSvc {
     }
 
     /// # 新增后写入渠道绑定
+    ///
+    /// 只有调用方显式给了渠道才写绑定行；没给（`channelIds` 缺省或为空）就是
+    /// 「未指定」，一行不写，投递解析时按目标类别的默认渠道走。
     async fn sync_channels_on_add<C>(
         dto: MsgMessageTargetAddDto,
         one: MsgMessageTargetVo,
@@ -120,15 +85,17 @@ impl MsgMessageTargetSvc {
     where
         C: ConnectionTrait + Sync,
     {
-        let channels =
-            Self::resolve_channel_ids(dto.channel_ids, one.target_category_id.0, db).await?;
-        Self::replace_bindings(one.id.0, channels, dto._current_user_id.0, db).await?;
+        let channels = Self::explicit_channel_ids(dto.channel_ids);
+        if !channels.is_empty() {
+            Self::replace_bindings(one.id.0, channels, dto._current_user_id.0, db).await?;
+        }
         Ok(one)
     }
 
     /// # 修改后重写渠道绑定
     ///
-    /// 没带 `channelIds` 的局部修改（如只改开关）不碰绑定行。
+    /// 没带 `channelIds` 的局部修改（如只改开关）不碰绑定行；带了空数组表示
+    /// 「改回未指定」——清掉显式绑定，重新按目标类别的默认渠道走。
     async fn sync_channels_on_modify<C>(
         dto: MsgMessageTargetModifyDto,
         one: MsgMessageTargetVo,
@@ -138,8 +105,7 @@ impl MsgMessageTargetSvc {
         C: ConnectionTrait + Sync,
     {
         if let Some(channel_ids) = dto.channel_ids {
-            let channels =
-                Self::resolve_channel_ids(Some(channel_ids), one.target_category_id.0, db).await?;
+            let channels = Self::explicit_channel_ids(Some(channel_ids));
             Self::replace_bindings(one.id.0, channels, dto._current_user_id.0, db).await?;
         }
         Ok(one)

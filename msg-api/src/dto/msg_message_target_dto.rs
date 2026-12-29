@@ -32,9 +32,11 @@ pub struct MsgMessageTargetDto {
     /// 这条目标要走的渠道 ID（可多条）
     ///
     /// 请求专用字段，不落在 `msg_message_target` 表上：服务层在同一个事务里
-    /// 同步 `msg_message_target_channel`。新增/修改都接受；不传时服务端按
-    /// 目标类别的默认渠道写入显式绑定（兼容发布方自动注册），类别也没配
-    /// 渠道则报错，不会建出一条没有出口的目标。
+    /// 同步 `msg_message_target_channel`。不传或传空表示**没指定渠道**——不写绑定行，
+    /// 投递解析时回退到目标类别的默认渠道（`msg_target_category_channel` 里
+    /// `is_default` 的那几条，一条都没标则用该类别全部绑定），所以之后调整默认
+    /// 渠道集会立即生效。传了就是显式绑定，优先于类别默认渠道。
+    /// 修改时传空数组等于清掉原有绑定、改回「未指定」。
     #[req_only]
     #[fill_by_svc]
     pub channel_ids: Vec<U64>,

@@ -459,7 +459,7 @@ const targetCategory: EntityConfig = {
   path: '/msg/target-category',
   name: '目标类别',
   title: '目标类别',
-  desc: '收消息的对象类型（用户 / 角色 / 分组 / 大屏 / 定位卡）；是否允许广播、目标标识从哪取由类别声明，渠道绑定决定最终从哪发出去',
+  desc: '收消息的对象类型（用户 / 角色 / 分组 / 大屏 / 定位卡）；是否允许广播、目标标识从哪取由类别声明；本类别下配的默认渠道，是消息目标没指定渠道时的投递出口',
   icon: <Users size={16} />,
   group: 'definition',
   hideUpdateTime: true,
@@ -670,7 +670,7 @@ const targetCategoryChannel: EntityConfig = {
   path: '/msg/target-category-channel',
   name: '默认渠道集',
   title: '默认渠道集',
-  desc: '新建消息目标时的渠道预填模板；投递只认目标上显式绑定的渠道，这里不再做运行时兜底',
+  desc: '目标类别的默认渠道：消息目标没单独指定渠道时，投递就按这里标了「默认渠道」的那几条走（可多条，短信 + 邮件能并存）；目标上显式绑定的渠道优先',
   icon: <Link2 size={16} />,
   group: 'definition',
   fields: [
@@ -690,7 +690,7 @@ const targetCategoryChannel: EntityConfig = {
       kind: 'bool',
       width: 96,
       defaultValue: false,
-      tip: '同一目标类别下最多一条：新建消息目标时界面按它预填；保存后渠道写进目标自己的绑定，投递不再回读这里',
+      tip: '可以标多条（例如短信 + 邮件都算默认），标了的都参与回退；一条都没标表示这个类别没有默认渠道，未指定渠道的目标就不会投递。只在消息目标没单独指定渠道时生效，改这里立即影响那些目标',
     },
   ],
 };

@@ -198,7 +198,7 @@ export interface MsgMessageTargetChannelVo extends AuditFields {
   channelId: Id;
 }
 
-/** # 目标类别与渠道的绑定（默认渠道集：新建目标时预填，投递只认目标的显式绑定） */
+/** # 目标类别与渠道的绑定（默认渠道集：目标没指定渠道时，投递就按这里的 is_default 走） */
 export interface MsgTargetCategoryChannelVo extends AuditFields {
   id: Id;
   targetCategoryId: Id;

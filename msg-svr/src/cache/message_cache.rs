@@ -69,13 +69,18 @@ use tracing::{error, info};
 // ── SVC 引用 ──
 use crate::dto::{
     MsgChannelQueryDto, MsgEventSourceQueryDto, MsgMessageCategoryQueryDto, MsgMessageQueryDto,
-    MsgMessageTargetChannelQueryDto, MsgMessageTargetQueryDto, MsgTargetCategoryQueryDto,
+    MsgMessageTargetChannelQueryDto, MsgMessageTargetQueryDto, MsgTargetCategoryChannelQueryDto,
+    MsgTargetCategoryQueryDto,
 };
 use crate::svc::{
     MsgChannelSvc, MsgEventSourceSvc, MsgMessageCategorySvc, MsgMessageSvc,
-    MsgMessageTargetChannelSvc, MsgMessageTargetSvc, MsgTargetCategorySvc,
+    MsgMessageTargetChannelSvc, MsgMessageTargetSvc, MsgTargetCategoryChannelSvc,
+    MsgTargetCategorySvc,
 };
-use crate::vo::{MsgChannelVo, MsgMessageExVo, MsgMessageTargetChannelVo, MsgMessageTargetVo};
+use crate::vo::{
+    MsgChannelVo, MsgMessageExVo, MsgMessageTargetChannelVo, MsgMessageTargetVo,
+    MsgTargetCategoryChannelVo,
+};
 
 // ═══════════════════════════════════════════════════════════════
 //  全局缓存
@@ -181,7 +186,8 @@ pub struct ChannelCache {
 /// # 缓存的目标类别
 ///
 /// 分类标签 + 该类别 owner 声明的业务规则：`allow_broadcast` / `target_keys`
-/// 决定目标怎么展开。类别-渠道表只用于配置目标时预填，不参与投递解析。
+/// 决定目标怎么展开。类别对应的默认渠道（`msg_target_category_channel`）在
+/// 「消息目标没有显式渠道」时兜底，见 [`resolve_target_channels`]。
 #[derive(Debug, Clone)]
 pub struct TargetCategoryCache {
     /// 类别 ID
@@ -311,9 +317,8 @@ impl TargetCondition {
 
 /// # 缓存的消息目标
 ///
-/// 直接内嵌所属类别，并把该目标要走的渠道组装好：只认
-/// `msg_message_target_channel` 里的显式绑定。写入目标时由服务层在同一事务里
-/// 落好这些绑定，投递时只看 `target.channels`。
+/// 直接内嵌所属类别，并把该目标要走的渠道组装好：`msg_message_target_channel`
+/// 里显式配的优先，没配就回退到该类别的默认渠道。投递时只看 `target.channels`。
 #[derive(Debug, Clone)]
 pub struct TargetCache {
     /// 该目标的 ID（`msg_message_target.id`）
@@ -330,7 +335,8 @@ pub struct TargetCache {
     pub condition: TargetCondition,
     /// 该目标要走的渠道列表（含完整配置，刷新时组装）
     ///
-    /// 为空说明没有显式绑定（脏数据或绕过服务层直写），投递侧会报错跳过。
+    /// 显式绑定优先；没有显式绑定就是该目标类别的默认渠道。为空说明两边都没配，
+    /// 投递侧会报错跳过（不会静默成功）。
     pub channels: Vec<ChannelCache>,
 }
 
@@ -352,16 +358,27 @@ fn to_channel_cache(ch: &MsgChannelVo) -> ChannelCache {
 
 /// 取某个消息目标要走的渠道（含完整配置）
 ///
-/// 唯一来源是 `msg_message_target_channel` 里这个目标的显式绑定：新增/修改
-/// 消息目标时由服务层在事务内写入，类别默认渠道只负责配置时预填，不再兜底。
+/// 取渠道的顺序是两级：
+///
+/// 1. `msg_message_target_channel` 里显式绑定的渠道——这条消息的这个目标单独指定；
+/// 2. 没显式绑定就回退到 `msg_target_category_channel` 里该类别的默认渠道（类别
+///    owner 注册上来的出口，只认显式标了 `is_default` 的那几条，可以多条；一条都
+///    没标就是该类别没有默认渠道，这类目标不投递）。
+///
+/// 这样登记方只要声明「消息 → 类别」和「类别 → 渠道」，不必再为每条消息补一遍
+/// 目标的渠道行；后来调整默认渠道集，只对没显式绑定的目标生效。
 /// 渠道本身 `enabled=false` 时不会出现在 `channels_by_id` 里，等价于没配。
 fn resolve_target_channels(
     message_target_channels: &HashMap<u64, Vec<u64>>,
+    category_channels: &HashMap<u64, Vec<u64>>,
     message_target_id: u64,
+    category_id: u64,
     channels_by_id: &HashMap<u64, &MsgChannelVo>,
 ) -> Vec<ChannelCache> {
     let ch_ids = message_target_channels
         .get(&message_target_id)
+        .filter(|ids| !ids.is_empty())
+        .or_else(|| category_channels.get(&category_id))
         .cloned()
         .unwrap_or_default();
     ch_ids
@@ -532,7 +549,31 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
         })
         .collect();
 
-    // ── 消息目标 → 渠道（唯一来源：目标上显式绑定的渠道） ──
+    // ── 目标类别 → 默认渠道（消息目标没显式渠道时的回退出口） ──
+
+    // 只认显式标了 is_default 的绑定，可以一条也可以多条（短信 + 邮件都算默认）；
+    // 一条都没标的类别就是「没有默认渠道」——不再退化成整组绑定，否则「没标默认」
+    // 会静默变成「全投」，与这里标出来的默认集含义相反。
+    let category_channels: HashMap<u64, Vec<u64>> = {
+        let links: Vec<MsgTargetCategoryChannelVo> =
+            MsgTargetCategoryChannelSvc::list_by_query_dto(
+                MsgTargetCategoryChannelQueryDto::default(),
+                Some(db.as_ref()),
+            )
+            .await?
+            .extra
+            .unwrap_or_default();
+        let mut defaults: HashMap<u64, Vec<u64>> = HashMap::new();
+        for link in links.iter().filter(|link| link.is_default) {
+            defaults
+                .entry(link.target_category_id.0)
+                .or_default()
+                .push(link.channel_id.0);
+        }
+        defaults
+    };
+
+    // ── 消息目标 → 渠道（显式绑定，未指定时由类别默认渠道回退） ──
 
     let message_target_channels: HashMap<u64, Vec<u64>> = {
         let links: Vec<MsgMessageTargetChannelVo> = MsgMessageTargetChannelSvc::list_by_query_dto(
@@ -576,8 +617,13 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
         .unwrap_or_default();
         let mut map: HashMap<u64, Vec<ChannelCache>> = HashMap::new();
         for link in links {
-            for ch in resolve_target_channels(&message_target_channels, link.id.0, &channels_by_id)
-            {
+            for ch in resolve_target_channels(
+                &message_target_channels,
+                &category_channels,
+                link.id.0,
+                link.target_category_id.0,
+                &channels_by_id,
+            ) {
                 let entry = map.entry(link.message_id.0).or_default();
                 if !entry.iter().any(|c| c.id == ch.id) {
                     entry.push(ch);
@@ -589,7 +635,7 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
 
     // ── 消息-目标关联（复用 target_categories） ──
 
-    // 目标配了却没有任何渠道的，缓存里照样留着（投递侧报错跳过），组装完统一报一次
+    // 目标没指定渠道、类别也没配默认渠道的，缓存里照样留着（投递侧报错跳过），组装完统一报一次
     let mut empty_channel_targets: Vec<(u64, String, String)> = Vec::new();
 
     // 桌面/浏览器通道是「人」的固有通道：不需要手机号、邮箱或共享令牌，
@@ -611,8 +657,13 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
         let mut map: HashMap<u64, Vec<TargetCache>> = HashMap::new();
         for link in links {
             if let Some(tc) = target_categories.get(&link.target_category_id.0) {
-                let mut channels =
-                    resolve_target_channels(&message_target_channels, link.id.0, &channels_by_id);
+                let mut channels = resolve_target_channels(
+                    &message_target_channels,
+                    &category_channels,
+                    link.id.0,
+                    link.target_category_id.0,
+                    &channels_by_id,
+                );
                 if tc.code == "user"
                     && let Some(sse) = &sse_channel
                     && !channels.iter().any(|c| c.channel_type == sse.channel_type)
@@ -670,7 +721,7 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
 
     if !empty_channel_targets.is_empty() {
         error!(
-            "有消息目标未配渠道，这些目标不会产生任何投递任务: 共 {} 条，示例(消息ID, 类别编码, 目标标识): {:?}",
+            "有消息目标既没指定渠道、所属类别也没有可用的默认渠道（未配或渠道已停用），这些目标不会产生任何投递任务: 共 {} 条，示例(消息ID, 类别编码, 目标标识): {:?}",
             empty_channel_targets.len(),
             &empty_channel_targets[..empty_channel_targets.len().min(10)]
         );

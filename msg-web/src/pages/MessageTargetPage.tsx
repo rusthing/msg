@@ -577,17 +577,17 @@ export default function MessageTargetPage() {
     return map;
   }, [options.targets]);
 
-  const defaultChannelsOf = useCallback(
-    (categoryId: string) => {
+  /**
+   * 目标类别的默认渠道：消息目标没指定渠道时，投递就按这几条走。
+   * 只认显式标了「默认渠道」的绑定，可以多条；一条都没标就是该类别没有默认渠道。
+   */
+  const categoryDefaultsOf = useCallback(
+    (categoryId: string): string[] => {
       if (!categoryId) return [];
-      const rows = options.categoryChannels.filter(
-        (row) => String(row.targetCategoryId) === categoryId,
-      );
-      const defaults = rows
-        .filter((row) => Boolean(row.isDefault))
+      const defaults = options.categoryChannels
+        .filter((row) => String(row.targetCategoryId) === categoryId && Boolean(row.isDefault))
         .map((row) => String(row.channelId));
-      const chosen = defaults.length ? defaults : rows.map((row) => String(row.channelId));
-      return [...new Set(chosen)].filter((id) => channelRows.has(id));
+      return [...new Set(defaults)].filter((id) => channelRows.has(id));
     },
     [options.categoryChannels, channelRows],
   );
@@ -737,7 +737,6 @@ export default function MessageTargetPage() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [draft, setDraft] = useState<TargetDraft>(EMPTY_DRAFT);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
-  const [channelsTouched, setChannelsTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
@@ -763,6 +762,8 @@ export default function MessageTargetPage() {
   const draftSubjectSource = subjectSourceOf(draftCategory);
   const draftTargetKeys = splitTargetKeys(draftCategory?.targetKeys);
   const draftModes = modesForCategory(draftCategory, Boolean(draftSubjectSource));
+  /** 当前类别「没指定渠道」时会走的默认渠道，表单提示与列展示共用 */
+  const draftCategoryDefaults = categoryDefaultsOf(draft.targetCategoryId);
   const directory = useDirectoryOptions(draftSubjectSource, formOpen);
 
   const categoryOptions = useMemo(
@@ -837,11 +838,39 @@ export default function MessageTargetPage() {
     [channelsByTarget, channelRows],
   );
 
+  /** 把渠道 ID 转成展示项 */
+  const channelItemsOf = useCallback(
+    (ids: string[]): ChannelItem[] =>
+      ids.map((id) => {
+        const channel = channelRows.get(id);
+        if (!channel) {
+          return { id, name: `渠道 #${shortId(id)}`, enabled: false, missing: true };
+        }
+        return { id, name: channelLabel(channel), enabled: channel.enabled !== false };
+      }),
+    [channelRows],
+  );
+
+  /**
+   * 这条目标实际会走的渠道：显式绑定的优先；没绑定就是「没指定渠道」，
+   * 投递时按目标类别的默认渠道走，这里把那份默认渠道算出来一起展示。
+   */
+  const effectiveChannelsOf = useCallback(
+    (row: Row): { items: ChannelItem[]; inherited: boolean } => {
+      const explicit = rowChannels(row);
+      if (explicit.length > 0) return { items: explicit, inherited: false };
+      return {
+        items: channelItemsOf(categoryDefaultsOf(String(row.targetCategoryId ?? ''))),
+        inherited: true,
+      };
+    },
+    [rowChannels, channelItemsOf, categoryDefaultsOf],
+  );
+
   const openAdd = () => {
     if (selectedMessageIds.length === 0) return;
     setEditing(null);
     setDraft({ ...EMPTY_DRAFT, messageIds: [...selectedMessageIds] });
-    setChannelsTouched(false);
     setFormErrors({});
     setFormOpen(true);
   };
@@ -862,7 +891,6 @@ export default function MessageTargetPage() {
         conditions: parsed.rows,
         channelIds: channelsByTarget.get(String(row.id)) ?? [],
       });
-      setChannelsTouched(true);
       setFormErrors({});
       setFormOpen(true);
     },
@@ -975,12 +1003,20 @@ export default function MessageTargetPage() {
         width: 190,
         sortable: false,
         render: (_value: unknown, row: Row) => {
-          const items = rowChannels(row);
+          const { items, inherited } = effectiveChannelsOf(row);
           if (items.length === 0) {
-            return <span className="text-[12px] text-danger">未绑定渠道（不会投递）</span>;
+            return <span className="text-[12px] text-danger">未指定渠道，类别也没有默认渠道（不会投递）</span>;
           }
           return (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {inherited ? (
+                <span
+                  className="shrink-0 rounded border border-accent/25 bg-accent-soft px-1 py-0.5 text-[11px] leading-4 text-accent-strong"
+                  title="这条目标没单独指定渠道，投递时按目标类别的默认渠道走；改默认渠道集会跟着变"
+                >
+                  默认
+                </span>
+              ) : null}
               {items.map((item) => (
                 <ChannelChip key={item.id} item={item} />
               ))}
@@ -1109,10 +1145,7 @@ export default function MessageTargetPage() {
       setBatchChannelOpen(false);
       return;
     }
-    if (batchChannelIds.length === 0) {
-      setBatchChannelError('请至少选择一个投递渠道');
-      return;
-    }
+    // 清空是合法选择：等于把这些目标改回「按类别默认渠道」，不写显式绑定
     setBatchChannelSaving(true);
     try {
       const results = await Promise.allSettled(
@@ -1161,8 +1194,7 @@ export default function MessageTargetPage() {
       setBatchCopyError('请至少选择一条目标消息');
       return;
     }
-    const withChannels = rows.filter((row) => channelIdsOf(row).length > 0);
-    const noChannelCount = rows.length - withChannels.length;
+    // 没单独指定渠道的目标也能复制：复制过去同样是「未指定」，跟着目标类别的默认渠道走
     const existingKeys = new Set(
       options.targets.map((row) =>
         targetRuleKey(row.messageId, row.targetCategoryId, row.targetId, row.matchLabels),
@@ -1170,7 +1202,7 @@ export default function MessageTargetPage() {
     );
     const tasks: { row: Row; messageId: string }[] = [];
     let duplicateCount = 0;
-    for (const row of withChannels) {
+    for (const row of rows) {
       for (const messageId of batchCopyMessageIds) {
         const key = targetRuleKey(messageId, row.targetCategoryId, row.targetId, row.matchLabels);
         if (existingKeys.has(key)) {
@@ -1184,7 +1216,6 @@ export default function MessageTargetPage() {
     if (tasks.length === 0) {
       const parts: string[] = [];
       if (duplicateCount > 0) parts.push(`已存在 ${duplicateCount} 条`);
-      if (noChannelCount > 0) parts.push(`未绑定渠道 ${noChannelCount} 条`);
       setBatchCopyError(`没有可复制的目标${parts.length ? `（${parts.join('，')}）` : ''}`);
       return;
     }
@@ -1216,7 +1247,6 @@ export default function MessageTargetPage() {
       const okCount = tasks.length - failures.length;
       const skipped: string[] = [];
       if (duplicateCount > 0) skipped.push(`已存在跳过 ${duplicateCount} 条`);
-      if (noChannelCount > 0) skipped.push(`未绑定渠道跳过 ${noChannelCount} 条`);
       if (failures.length === 0) {
         toast.success(`已复制 ${okCount} 条目标`, skipped.length ? skipped.join('；') : undefined);
       } else if (okCount === 0) {
@@ -1307,8 +1337,8 @@ export default function MessageTargetPage() {
       targetCategoryId: categoryId,
       targetMode: mode,
       targetId: '',
-      channelIds:
-        !editing && !channelsTouched ? defaultChannelsOf(categoryId) : previous.channelIds,
+      // 换类别不预填渠道：没单独指定就是「未指定」，投递按该类别的默认渠道走
+      channelIds: [],
     }));
     setFormErrors({});
   };
@@ -1328,7 +1358,6 @@ export default function MessageTargetPage() {
   };
 
   const changeChannels = (channelIds: string[]) => {
-    setChannelsTouched(true);
     setDraft((previous) => ({ ...previous, channelIds }));
     setFormErrors((previous) => ({ ...previous, channels: undefined }));
   };
@@ -1382,9 +1411,7 @@ export default function MessageTargetPage() {
     if (draft.targetMode === 'pick' && !draft.targetId.trim()) {
       nextErrors.target = draftSubjectSource ? '请选择具体对象' : '请填写目标标识';
     }
-    if (!draft.channelIds.length) {
-      nextErrors.channels = '请至少选择一个投递渠道';
-    }
+    // 渠道可以留空：留空表示这条目标不单独指定渠道，投递按目标类别的默认渠道走
     const built = buildMatchLabels(draft.conditions);
     if (!built.ok) {
       nextErrors.conditions = built.error;
@@ -1470,7 +1497,7 @@ export default function MessageTargetPage() {
   const detailCategory = detail ? categoryRows.get(String(detail.targetCategoryId)) : undefined;
   const detailResolved = detail ? resolveTarget(detail) : undefined;
   const detailConditions = detail ? parseConditions(detail.matchLabels) : undefined;
-  const detailChannels = detail ? rowChannels(detail) : [];
+  const detailChannels = detail ? effectiveChannelsOf(detail) : { items: [], inherited: false };
 
   const batchBar =
     selectedKeys.length > 0 ? (
@@ -2004,14 +2031,23 @@ export default function MessageTargetPage() {
                 ) : null}
               </div>
 
-              <Field label="投递渠道" required error={formErrors.channels}>
+              <Field label="投递渠道" error={formErrors.channels}>
                 <ChannelPicker
                   channels={options.channels}
                   value={draft.channelIds}
                   onChange={changeChannels}
                 />
                 <p className="mt-1 text-[11.5px] leading-4 text-muted">
-                  可多选；新建时已按目标类别的默认渠道预选，可按需调整。至少选择一个渠道才能保存。
+                  {draft.channelIds.length === 0
+                    ? draftCategoryDefaults.length > 0
+                      ? `可多选；留空表示这条目标不单独指定渠道，投递时按目标类别的默认渠道走（${draftCategoryDefaults
+                          .map((id) => {
+                            const channel = channelRows.get(id);
+                            return channel ? channelLabel(channel) : `渠道 #${shortId(id)}`;
+                          })
+                          .join(' / ')}）。`
+                      : '可多选；留空表示这条目标不单独指定渠道，但该目标类别还没有配置默认渠道，留空将不会产生投递任务。'
+                    : '可多选；勾了就只走勾选的渠道，不再叠加目标类别的默认渠道。清空则改回「按类别默认渠道」。'}
                 </p>
               </Field>
             </>
@@ -2054,9 +2090,9 @@ export default function MessageTargetPage() {
       >
         <div className="flex flex-col gap-3">
           <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-[12px] leading-5 text-ink-soft">
-            将把所选 {selectedKeys.length} 条目标的投递渠道统一覆盖为下面勾选的渠道；原有渠道绑定会被替换。
+            将把所选 {selectedKeys.length} 条目标的投递渠道统一覆盖为下面勾选的渠道；原有渠道绑定会被替换。一条都不勾表示改回「不单独指定渠道」，这些目标改按各自目标类别的默认渠道投递。
           </p>
-          <Field label="投递渠道" required error={batchChannelError || undefined}>
+          <Field label="投递渠道" error={batchChannelError || undefined}>
             <ChannelPicker
               channels={options.channels}
               value={batchChannelIds}
@@ -2167,11 +2203,19 @@ export default function MessageTargetPage() {
               )}
             </Descriptions.Item>
             <Descriptions.Item label="投递渠道">
-              {detailChannels.length === 0 ? (
-                <span className="text-danger">未绑定渠道（不会投递）</span>
+              {detailChannels.items.length === 0 ? (
+                <span className="text-danger">未指定渠道，类别也没有默认渠道（不会投递）</span>
               ) : (
-                <div className="flex flex-wrap gap-1">
-                  {detailChannels.map((item) => (
+                <div className="flex flex-wrap items-center gap-1">
+                  {detailChannels.inherited ? (
+                    <span
+                      className="shrink-0 rounded border border-accent/25 bg-accent-soft px-1 py-0.5 text-[11px] leading-4 text-accent-strong"
+                      title="这条目标没单独指定渠道，投递时按目标类别的默认渠道走"
+                    >
+                      默认
+                    </span>
+                  ) : null}
+                  {detailChannels.items.map((item) => (
                     <ChannelChip key={item.id} item={item} />
                   ))}
                 </div>

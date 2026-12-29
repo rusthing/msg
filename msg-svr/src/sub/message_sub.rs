@@ -1054,7 +1054,7 @@ where
     for target in &expanded.targets {
         if target.channels.is_empty() {
             error!(
-                "目标未配渠道，跳过该目标（请在消息目标上补渠道）: message={}, category_code={}, target_id={}",
+                "目标既没指定渠道、所属类别也没配默认渠道，跳过该目标: message={}, category_code={}, target_id={}",
                 task_ctx.msg.event_code, target.category_code, target.target_id
             );
             continue;
