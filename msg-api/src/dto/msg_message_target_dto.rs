@@ -34,7 +34,8 @@ pub struct MsgMessageTargetDto {
     /// 请求专用字段，不落在 `msg_message_target` 表上：服务层在同一个事务里
     /// 同步 `msg_message_target_channel`。不传或传空表示**没指定渠道**——不写绑定行，
     /// 投递解析时回退到目标类别的默认渠道（`msg_target_category_channel` 里
-    /// `is_default` 的那几条，一条都没标则用该类别全部绑定），所以之后调整默认
+    /// `is_default` 的那几条，可以多条并存；一条都没标时该类别没有默认渠道，
+    /// 这条目标不投递），所以之后调整默认
     /// 渠道集会立即生效。传了就是显式绑定，优先于类别默认渠道。
     /// 修改时传空数组等于清掉原有绑定、改回「未指定」。
     #[req_only]
