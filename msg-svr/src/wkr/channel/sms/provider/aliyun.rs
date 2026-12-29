@@ -53,6 +53,7 @@ impl SmsProvider for Aliyun {
             region_id
         };
 
+        let template_code = select_template_code(env, task);
         let params_json =
             common::template_params(&env.template_param, task).map_err(SmsBuildError)?;
         let template_param = if params_json.is_null() {
@@ -76,7 +77,7 @@ impl SmsProvider for Aliyun {
             ("RegionId", region_id),
             ("PhoneNumbers", mobile.to_string()),
             ("SignName", env.str("signName")),
-            ("TemplateCode", env.str("templateCode")),
+            ("TemplateCode", template_code),
             ("TemplateParam", template_param),
         ];
         let out_id = env.str("outId");
@@ -224,6 +225,21 @@ impl Aliyun {
     }
 }
 
+/// 选择模板编号：结束通知（恢复 / 巡检终止）走 `endTemplateCode`（未配置时沿用主模板）。
+///
+/// 报警中心结束报警时由 `close_notice` 统一在标题末尾追加「（已恢复）」或
+/// 「（巡检终止）」，触发通知没有这个后缀。触发短信模板通常带「请及时处理」，
+/// 套到恢复/终止通知上语义不对，所以渠道可单配一条结束通知模板。
+fn select_template_code(env: &SmsEnvelope, task: &DeliveryMsg) -> String {
+    let end_code = env.str("endTemplateCode");
+    let is_end = task.title.ends_with("（已恢复）") || task.title.ends_with("（巡检终止）");
+    if is_end && !end_code.is_empty() {
+        end_code
+    } else {
+        env.str("templateCode")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,5 +333,72 @@ mod tests {
         assert_eq!(bad_request.kind, FailureKind::Permanent);
         let server_error = Aliyun.parse(&envelope(), 502, "Bad Gateway");
         assert_eq!(server_error.kind, FailureKind::Retryable);
+    }
+
+    fn task_with_title(title: &str) -> DeliveryMsg {
+        DeliveryMsg {
+            persisted: true,
+            delivery_id: None,
+            delivery_target_id: None,
+            delivery_channel_id: None,
+            event_code: "dcc.check.1".to_string(),
+            message_id: 6,
+            event_source_id: 3,
+            message_category_id: 1,
+            business_id: None,
+            business_trigger_ms: None,
+            first_trigger_ms: None,
+            first_receive_ms: None,
+            title: title.to_string(),
+            content: "一号氯压机（XI_C501_PV）已恢复正常".to_string(),
+            ext: None,
+            create_ms: 1_795_000_000_000,
+            simulated: false,
+            redeliver: false,
+            target_category_code: "user".to_string(),
+            target_category_id: 1,
+            target_id: "1".to_string(),
+            channel_id: 5,
+            channel_type: "sms".to_string(),
+            address: Some("13800000000".to_string()),
+        }
+    }
+
+    fn envelope_with_end_template() -> SmsEnvelope {
+        let raw = json!({
+            "provider": "aliyun",
+            "accessKeyId": "ak",
+            "accessKeySecret": "secret",
+            "signName": "【XX】",
+            "templateCode": "SMS_1",
+            "endTemplateCode": "SMS_END"
+        });
+        SmsEnvelope::parse(&raw.to_string()).expect("配置解析失败")
+    }
+
+    #[test]
+    fn trigger_uses_main_template_and_end_uses_end_template() {
+        let env = envelope_with_end_template();
+        let trigger = Aliyun
+            .build(&env, &task_with_title("设备停机警告"), "13800000000")
+            .expect("触发器模板组装失败");
+        assert!(trigger.url.contains("TemplateCode=SMS_1&"));
+        let recovered = Aliyun
+            .build(&env, &task_with_title("设备停机警告（已恢复）"), "13800000000")
+            .expect("恢复模板组装失败");
+        assert!(recovered.url.contains("TemplateCode=SMS_END&"));
+        let stopped = Aliyun
+            .build(&env, &task_with_title("设备检查执行失败（巡检终止）"), "13800000000")
+            .expect("终止模板组装失败");
+        assert!(stopped.url.contains("TemplateCode=SMS_END&"));
+    }
+
+    #[test]
+    fn end_notice_falls_back_to_main_template_when_end_template_absent() {
+        let env = envelope();
+        let recovered = Aliyun
+            .build(&env, &task_with_title("设备停机警告（已恢复）"), "13800000000")
+            .expect("恢复模板组装失败");
+        assert!(recovered.url.contains("TemplateCode=SMS_1&"));
     }
 }

@@ -147,6 +147,14 @@ const SMS: ChannelOptionSchema = {
       placeholder: 'SMS_123456',
     },
     {
+      key: 'endTemplateCode',
+      label: '结束通知模板编号 EndTemplateCode',
+      kind: 'text',
+      showFor: ['aliyun'],
+      placeholder: '可选，留空沿用主模板编号',
+      tip: '报警标题以「（已恢复）」或「（巡检终止）」结尾的结束通知改走该模板；用于恢复/结束类短信不能套用触发文案（如「请及时处理」）的场景。模板变量仍按上面的模板变量映射渲染',
+    },
+    {
       key: 'regionId',
       label: '地域 RegionId',
       kind: 'text',
