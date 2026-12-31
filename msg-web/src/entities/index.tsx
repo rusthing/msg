@@ -512,7 +512,7 @@ const channel: EntityConfig = {
       key: 'maxDeliverPerEvent',
       label: '单事件投递上限',
       kind: 'u64',
-      width: 130,
+      width: 170,
       defaultValue: '0',
       dbDefault: true,
       tip: '同一事件在该渠道对每个收件人最多投递次数（0 表示不限）。仅报警成立与持续提醒轮次占用额度，手工重投与模拟消息不占额',
