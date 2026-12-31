@@ -31,7 +31,6 @@ import {
 import { OptionButtons } from '../components/ui/OptionButtons';
 import { SplitPane } from '../components/ui/split-pane';
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from '../components/SpecTable';
-import { ExportMenu, type ExportFormat } from '@/components/crud/export-menu';
 import { listImportConfig } from '@/lib/list-import';
 import type { ColumnFilterValues } from '@/components/crud/column-filter';
 import { crudOf } from '../api/crud';
@@ -47,13 +46,6 @@ import { useEventSources } from '../hooks/useEventSources';
 import { errorMessage, formatMs, shortId } from '@/lib/format';
 import { keywordMatcher } from '@/lib/keyword';
 import { orderByParam } from '@/lib/table-sort';
-import {
-  exportCellText,
-  exportFileTitle,
-  exportMatrixViaAdm,
-  exportRawText,
-  type AutoExportColumn,
-} from '@/lib/list-export';
 import { cn } from '@/lib/utils';
 import {
   CONDITION_KEY_DEFS,
@@ -744,7 +736,6 @@ export default function MessageTargetPage() {
   const [auditError, setAuditError] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [batchChannelOpen, setBatchChannelOpen] = useState(false);
   const [batchChannelIds, setBatchChannelIds] = useState<string[]>([]);
   const [batchChannelError, setBatchChannelError] = useState('');
@@ -1069,55 +1060,6 @@ export default function MessageTargetPage() {
   const hasColumnQuery =
     sorts.length > 0 ||
     Object.keys(specColumnFilterParams(columnsRef.current, columnFilters)).length > 0;
-
-  /** 当前表格列转导出列：跳过操作列，优先取渲染文本再兜底原始字段（与 SpecTable 自动导出口径一致） */
-  const exportColumns = useMemo<AutoExportColumn<Row>[]>(
-    () =>
-      columns
-        .filter((column) => column.key !== 'actions' && String(column.title ?? '').trim() !== '操作')
-        .filter((column) => column.dataIndex != null || typeof column.render === 'function')
-        .map((column, index) => {
-          const key = String(
-            column.key ?? (Array.isArray(column.dataIndex) ? column.dataIndex.join('.') : column.dataIndex) ?? `col-${index}`,
-          );
-          return {
-            key,
-            label: typeof column.title === 'string' ? column.title : key,
-            read: (record: Row, rowIndex: number) => {
-              const value =
-                typeof column.dataIndex === 'string'
-                  ? (record as Record<string, unknown>)[column.dataIndex]
-                  : undefined;
-              if (column.render) {
-                const rendered = exportCellText(column.render(value, record, rowIndex));
-                if (rendered) return rendered;
-              }
-              return exportRawText(value);
-            },
-          };
-        }),
-    [columns],
-  );
-
-  const handleExportSelected = async (format: ExportFormat) => {
-    if (exporting) return;
-    const rows = selectedTargetRows();
-    if (rows.length === 0) return;
-    setExporting(format);
-    try {
-      const exported = await exportMatrixViaAdm(
-        exportFileTitle('msg-message-targets', '消息目标'),
-        exportColumns,
-        rows,
-        format,
-      );
-      toast.success(`已导出「${exported.filename}」`, `共 ${exported.rowCount} 行（已选）`);
-    } catch (reason) {
-      toast.error('导出失败', errorMessage(reason));
-    } finally {
-      setExporting(null);
-    }
-  };
 
   const describeTargetRow = useCallback(
     (row: Row) => {
@@ -1515,11 +1457,6 @@ export default function MessageTargetPage() {
           <Button size="xs" variant="ghost" className="text-danger" onClick={openBatchDelete}>
             删除
           </Button>
-          <ExportMenu
-            label="导出所选"
-            onExport={(format) => void handleExportSelected(format)}
-            exporting={exporting}
-          />
           <button
             type="button"
             onClick={clearTargetSelection}
@@ -1787,6 +1724,7 @@ export default function MessageTargetPage() {
                       />
                     }
                     toolbarRight={batchBar}
+                    selectedRows={selectedKeys.length > 0 ? selectedTargetRows() : undefined}
                     rowSelection={{
                       type: 'checkbox',
                       selectedRowKeys: selectedKeys,
