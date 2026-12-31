@@ -179,6 +179,8 @@ pub struct ChannelCache {
     pub options: Option<String>,
     /// 载荷模板（为空时用发送器内置的默认报文结构）
     pub payload_template: Option<String>,
+    /// 同一事件在该渠道对每个收件人的最大投递次数；0 表示不限
+    pub max_deliver_per_event: u64,
     /// 署名
     pub remark: Option<String>,
 }
@@ -352,6 +354,7 @@ fn to_channel_cache(ch: &MsgChannelVo) -> ChannelCache {
         name: ch.name.clone(),
         options: ch.options.clone(),
         payload_template: ch.payload_template.clone(),
+        max_deliver_per_event: ch.max_deliver_per_event.0,
         remark: ch.remark.clone(),
     }
 }

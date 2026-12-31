@@ -13,6 +13,8 @@ pub struct MsgChannelVo {
     pub options: Option<String>,
     /// 载荷模板：决定这个渠道的报文正文长什么样，为空时用发送器内置的默认结构
     pub payload_template: Option<String>,
+    /// 同一事件在该渠道对每个收件人的最大投递次数；0 表示不限
+    pub max_deliver_per_event: u64,
     /// 备注
     pub remark: Option<String>,
     /// 启用

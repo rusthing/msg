@@ -41,11 +41,12 @@ export const deliverTargetStatusDic: DicItem<DeliverTargetStatus>[] = [
   { value: 3, label: '目标已读', color: 'cyan' },
 ];
 
-/** # 渠道投递状态（0-投递中、1-成功、2-失败） */
+/** # 渠道投递状态（0-投递中、1-成功、2-失败、3-已抑制） */
 export const deliverChannelStatusDic: DicItem<DeliverChannelStatus>[] = [
   { value: 0, label: '投递中', color: 'processing' },
   { value: 1, label: '投递成功', color: 'success' },
   { value: 2, label: '投递失败', color: 'error' },
+  { value: 3, label: '已抑制', color: 'default' },
 ];
 
 /** # 取字典项 */

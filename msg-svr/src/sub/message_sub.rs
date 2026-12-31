@@ -25,7 +25,10 @@ use super::target_expand::{ExpandOutcome, ExpandedChannel, ExpandedTarget, expan
 use crate::cache::{MessageCache, get_message_cache};
 use crate::config::get_msg_config;
 use crate::dto::MsgMessageQueueQueryDto;
-use crate::svc::{MsgDeliveryChannelSvc, MsgDeliverySvc, MsgDeliveryTargetSvc, MsgMessageQueueSvc};
+use crate::svc::{
+    MsgDeliveryChannelLogSvc, MsgDeliveryChannelSvc, MsgDeliverySvc, MsgDeliveryTargetSvc,
+    MsgMessageQueueSvc,
+};
 use crate::utils::{render_template, server_now_ms};
 use crate::vo::MsgMessageQueueVo;
 use crate::wkr::{
@@ -38,9 +41,9 @@ use idworker::next_id;
 use msg_api::cst::{MSG_MESSAGE_NORMAL_TOPIC, MSG_MESSAGE_QUEUE_REFRESH_SUBJECT};
 use msg_api::dic::{DeliverChannelStatus, DeliverStatus, DeliverTargetStatus};
 use msg_api::dto::{
-    MsgDeliveryAddDto, MsgDeliveryChannelAddDto, MsgDeliveryChannelQueryDto, MsgDeliveryModifyDto,
-    MsgDeliveryQueryDto, MsgDeliveryTargetAddDto, MsgDeliveryTargetModifyDto,
-    MsgDeliveryTargetQueryDto, MsgMessageQueueAddDto,
+    MsgDeliveryAddDto, MsgDeliveryChannelAddDto, MsgDeliveryChannelLogAddDto,
+    MsgDeliveryChannelQueryDto, MsgDeliveryModifyDto, MsgDeliveryQueryDto, MsgDeliveryTargetAddDto,
+    MsgDeliveryTargetModifyDto, MsgDeliveryTargetQueryDto, MsgMessageQueueAddDto,
 };
 use msg_api::msg::{DeliveryMsg, message_msg::MessageMsg};
 use robotech::api::U64;
@@ -50,7 +53,9 @@ use robotech::db::get_db_conn;
 use robotech::mq::nats;
 use robotech::mq::nats::NatsError;
 use robotech::svc::SvcError;
-use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, TransactionTrait, Value,
+};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -892,13 +897,15 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
 
     // ── 7+8. 创建投递目标与渠道记录（同一事务），并把投递任务收起来 ──
 
-    let tasks = match create_targets_and_channels(&tx, delivery_id, &task_ctx, &expanded).await {
-        Ok(tasks) => tasks,
+    let created = match create_targets_and_channels(&tx, delivery_id, &task_ctx, &expanded).await {
+        Ok(created) => created,
         Err(e) => {
             // tx 在这里 drop，事务随之回滚：不会留下没有目标/渠道的投递记录
             return Err(NatsError::Handle(e));
         }
     };
+    let tasks = created.tasks;
+    let suppressed_count = created.suppressed;
 
     // 一个任务都没组装出来，说明这条消息谁都收不到：要么它没挂投递目标
     // （`msg_message_target` 缺行，比如发布方登记顺序不对），要么目标类别没绑
@@ -909,10 +916,12 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
     //
     // 重投救不了：目标表没变，缓存重建后照样是零个任务。照常确认。
     if tasks.is_empty() {
-        let reason = if msg.targets.is_empty() {
-            "消息没有登记任何投递目标"
+        let reason = if suppressed_count > 0 {
+            format!("全部渠道超出单事件投递上限（已抑制 {suppressed_count} 路）")
+        } else if msg.targets.is_empty() {
+            "消息没有登记任何投递目标".to_string()
         } else {
-            "投递目标下没有可用渠道（目标类别未绑定渠道）"
+            "投递目标下没有可用渠道（目标类别未绑定渠道）".to_string()
         };
         error!(
             "{reason}，本条消息判为投递失败: event_code={}, delivery_id={delivery_id}, business_id={business_id}",
@@ -994,6 +1003,14 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
     Ok(())
 }
 
+/// # 创建投递目标与渠道的结果
+struct CreatedTasks {
+    /// 通过配额校验、需要发布的任务
+    tasks: Vec<DeliveryMsg>,
+    /// 因单事件渠道投递上限被抑制的渠道路数
+    suppressed: usize,
+}
+
 /// # 在事务里创建目标与渠道记录，返回待发布的任务
 ///
 /// 必须由调用方提供事务连接：记录要么一起提交，要么一起回滚。渠道创建失败
@@ -1007,18 +1024,21 @@ pub async fn process_message(subject: &str, payload: &[u8]) -> Result<(), NatsEr
 /// - 展不开的（0 人 / 全部无地址 / 用户已停用）：状态 `Skipped`，不建渠道行。
 ///   落这一行是为了让「这次投过这个类别、但没人可投」在库里可见，而不是静默消失。
 ///
-/// 只跳过「渠道配置为空」的目标：没有渠道的目标不会有任务，也不会有结果回写，
-/// 会永远停在「投递中」并拖住整条投递的收口。
+/// 配额当轮消息带 `quota_counted = true`（且不是模拟消息）时，每条（目标 × 渠道）
+/// 先在同一事务里占额：占不到的路建 `Suppressed` 渠道行并写一条日志，不建任务；
+/// 目标全部路都被抑制时直接落 `Failed`，避免永远停在投递中。
 async fn create_targets_and_channels<C>(
     db: &C,
     delivery_id: u64,
     task_ctx: &TaskContext<'_>,
     expanded: &ExpandOutcome,
-) -> Result<Vec<DeliveryMsg>, String>
+) -> Result<CreatedTasks, String>
 where
     C: ConnectionTrait,
 {
     let mut tasks = Vec::new();
+    let mut suppressed = 0usize;
+    let quota_enabled = quota_active(task_ctx.message_msg);
 
     // ── 1. 展不开的目标：落 Skipped，原因进日志 ──
     for skip in &expanded.skipped {
@@ -1060,6 +1080,31 @@ where
             continue;
         }
 
+        // 先逐路决定配额：占额与建渠道行在同一事务里，失败整体回滚。全部抑制时
+        // 目标直接落 Failed；有任意一路可投则 Delivering，等任务回写汇总。
+        let mut allowed_routes = Vec::with_capacity(target.channels.len());
+        for route in &target.channels {
+            let allowed = if quota_enabled && route.channel.max_deliver_per_event > 0 {
+                reserve_event_channel_quota(
+                    db,
+                    task_ctx,
+                    target,
+                    route.channel.id,
+                    route.channel.max_deliver_per_event,
+                )
+                .await?
+            } else {
+                true
+            };
+            allowed_routes.push(allowed);
+        }
+        let allowed_count = allowed_routes.iter().filter(|allowed| **allowed).count();
+        let target_status = if allowed_count > 0 {
+            DeliverTargetStatus::Delivering
+        } else {
+            DeliverTargetStatus::Failed
+        };
+
         let target_id = next_id().map_err(|e| format!("生成投递目标ID失败: {e}"))?;
 
         let target_add = MsgDeliveryTargetAddDto {
@@ -1069,7 +1114,7 @@ where
             // 展开后 target_id 就是最终目标：人=用户ID，大屏=大屏标识，定位卡=卡号
             target_id: Some(target.target_id.clone()),
             origin: Some(target.origin.clone()),
-            deliver_target_status: Some(DeliverTargetStatus::Delivering),
+            deliver_target_status: Some(target_status),
             _current_ms: Some(U64(server_now_ms())),
             _current_user_id: U64(0),
         };
@@ -1088,14 +1133,19 @@ where
             target.category_code, target.target_id, target.origin
         );
 
-        for route in &target.channels {
+        for (route, allowed) in target.channels.iter().zip(allowed_routes) {
             let channel_id = next_id().map_err(|e| format!("生成投递渠道ID失败: {e}"))?;
+            let channel_status = if allowed {
+                DeliverChannelStatus::Delivering
+            } else {
+                DeliverChannelStatus::Suppressed
+            };
 
             let channel_add = MsgDeliveryChannelAddDto {
                 id: Some(U64(channel_id)),
                 deliver_target_id: Some(U64(target_id)),
                 channel_id: Some(route.channel.id.into()),
-                deliver_channel_status: Some(DeliverChannelStatus::Delivering),
+                deliver_channel_status: Some(channel_status),
                 // 展开时已取好地址（用户手机号优先、人员兜底），发送器直接用
                 address: Some(route.address.clone()),
                 _current_ms: Some(U64(server_now_ms())),
@@ -1111,6 +1161,49 @@ where
                     )
                 })?;
 
+            if !allowed {
+                suppressed += 1;
+                let now_ms = server_now_ms();
+                let log_id = next_id().map_err(|e| format!("生成投递渠道日志ID失败: {e}"))?;
+                let limit = route.channel.max_deliver_per_event;
+                let log = MsgDeliveryChannelLogAddDto {
+                    id: Some(U64(log_id)),
+                    delivery_channel_id: Some(U64(channel_id)),
+                    first_trigger_ms: Some(task_ctx.message_msg.first_trigger_ms.map(U64)),
+                    first_receive_ms: Some(task_ctx.message_msg.first_receive_ms.map(U64)),
+                    receive_ms: Some(U64(now_ms)),
+                    finish_ms: Some(Some(U64(now_ms))),
+                    business_trigger_ms: Some(U64(task_ctx
+                        .message_msg
+                        .business_trigger_ms
+                        .unwrap_or(now_ms))),
+                    deliver_channel_status: Some(DeliverChannelStatus::Suppressed),
+                    address: Some(route.address.clone()),
+                    detail: Some(Some(format!(
+                        "超过单事件渠道投递上限：同一事件在该渠道对同一收件人最多投递 {limit} 次"
+                    ))),
+                    provider_code: Some(None),
+                    provider_msg_id: Some(None),
+                    provider_error_code: Some(None),
+                    provider_request_id: Some(None),
+                    _current_ms: Some(U64(server_now_ms())),
+                    _current_user_id: U64(0),
+                };
+                MsgDeliveryChannelLogSvc::add(log, Some(db))
+                    .await
+                    .map_err(|e| {
+                        format!(
+                            "写入超限抑制渠道日志失败 (target_id={target_id}, channel_id={}): {e}",
+                            route.channel.id
+                        )
+                    })?;
+                info!(
+                    "投递渠道超出单事件投递上限，已抑制: delivery_id={delivery_id}, target_category={}, target_id={}, channel_id={}, limit={limit}",
+                    target.category_code, target.target_id, route.channel.id
+                );
+                continue;
+            }
+
             info!(
                 "投递渠道已创建: target_id={target_id}, channel_id={}, channel_name={}, address={:?}",
                 route.channel.id, route.channel.name, route.address
@@ -1125,7 +1218,78 @@ where
         }
     }
 
-    Ok(tasks)
+    Ok(CreatedTasks { tasks, suppressed })
+}
+
+/// # 是否参与单事件渠道投递配额
+///
+/// 只有发布方显式标记 `quota_counted=true` 的轮次才校验并占额；模拟消息由消息
+/// 中心直接豁免（与 `is_simulated` 同一口径）。
+fn quota_counted(message_msg: &MessageMsg) -> bool {
+    message_msg.quota_counted.unwrap_or(false)
+}
+
+/// # 本轮是否真正参与配额校验与占额
+///
+/// `quota_counted=true` 且不是模拟消息才占额；模拟消息即使发布方标了 `true`
+/// 也由消息中心直接豁免，与模拟门控同一口径。
+fn quota_active(message_msg: &MessageMsg) -> bool {
+    quota_counted(message_msg) && !is_simulated(message_msg)
+}
+
+/// # 预占一格单事件渠道配额
+///
+/// 单条 SQL 完成「不存在就插入 used_count=1；存在且未达上限就 +1」，并发下不会
+/// 超发。返回 `Ok(true)` 表示占额成功可投，`Ok(false)` 表示已达到渠道上限。
+/// 建任务即占额、失败不返还；补建与手工重投不走这里。
+async fn reserve_event_channel_quota<C>(
+    db: &C,
+    task_ctx: &TaskContext<'_>,
+    target: &ExpandedTarget,
+    channel_id: u64,
+    limit: u64,
+) -> Result<bool, String>
+where
+    C: ConnectionTrait,
+{
+    let business_id = task_ctx
+        .message_msg
+        .business_id
+        .ok_or_else(|| "持久化消息缺少 business_id，无法占用投递配额".to_string())?;
+    let id = next_id().map_err(|e| format!("生成投递配额ID失败: {e}"))?;
+    let now_ms = server_now_ms();
+    let sql = r#"
+INSERT INTO msg_event_channel_quota
+    (id, event_code, business_id, channel_id, target_category_id, target_id, used_count,
+     creater_id, create_ms, updater_id, update_ms)
+VALUES ($1, $2, $3, $4, $5, $6, 1, 0, $7, 0, $8)
+ON CONFLICT (event_code, business_id, channel_id, target_category_id, target_id)
+DO UPDATE SET used_count = msg_event_channel_quota.used_count + 1,
+              updater_id = 0,
+              update_ms = $8
+WHERE msg_event_channel_quota.used_count < $9
+RETURNING used_count
+"#;
+    let stmt = Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        sql,
+        vec![
+            Value::BigInt(Some(id as i64)),
+            Value::String(Some(task_ctx.msg.event_code.clone())),
+            Value::BigInt(Some(business_id as i64)),
+            Value::BigInt(Some(channel_id as i64)),
+            Value::BigInt(Some(target.category_id as i64)),
+            Value::String(Some(target.target_id.clone())),
+            Value::BigInt(Some(now_ms as i64)),
+            Value::BigInt(Some(now_ms as i64)),
+            Value::BigInt(Some(limit as i64)),
+        ],
+    );
+    let row = db
+        .query_one_raw(stmt)
+        .await
+        .map_err(|e| format!("占用单事件渠道投递配额失败: {e}"))?;
+    Ok(row.is_some())
 }
 
 /// # 幂等键冲突时补齐既有投递的目标/渠道
@@ -1795,5 +1959,36 @@ mod tests {
             .business_trigger_ms(None)
             .build();
         assert!(!is_simulated(&message));
+    }
+
+    /// 只有显式 quota_counted=true 的轮次参与配额；缺省/false 不占额
+    #[test]
+    fn quota_requires_explicit_true_marker() {
+        let with = |flag: Option<bool>| {
+            MessageMsg::builder()
+                .event_code("alarm.region".to_string())
+                .business_id(Some(1))
+                .business_trigger_ms(Some(1_000))
+                .quota_counted(flag)
+                .build()
+        };
+        assert!(!quota_counted(&with(None)));
+        assert!(!quota_counted(&with(Some(false))));
+        assert!(quota_counted(&with(Some(true))));
+    }
+
+    /// 模拟消息即使带 quota_counted=true 也被豁免，不占额也不被抑制
+    #[test]
+    fn quota_is_exempt_for_simulated_messages() {
+        let mut labels = HashMap::new();
+        labels.insert("simulated".to_string(), "true".to_string());
+        let message = MessageMsg::builder()
+            .event_code("alarm.region".to_string())
+            .business_id(Some(1))
+            .business_trigger_ms(Some(1_000))
+            .quota_counted(Some(true))
+            .labels(labels)
+            .build();
+        assert!(!quota_active(&message));
     }
 }

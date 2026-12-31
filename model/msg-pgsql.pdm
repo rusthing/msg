@@ -5124,6 +5124,333 @@ LABL 0 新宋体,8,N</a:FontList>
 <o:PhysicalDiagram Ref="o5"/>
 </c:DefaultDiagram>
 <c:Tables>
+<o:Table Id="o2612312001">
+<a:ObjectID>20261231-4000-8000-0000-000000002001</a:ObjectID>
+<a:Name>单事件渠道投递配额</a:Name>
+<a:Code>msg_event_channel_quota</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>单事件渠道投递配额
+同一事件在同一渠道对每个收件人的投递计数；仅 quotaCounted=true 的轮次（报警成立与持续提醒）占额
+手工重投、模拟消息与非持久化消息不占额</a:Comment>
+<c:Columns>
+<o:Column Id="o2612312002">
+<a:ObjectID>20261231-4000-8000-0000-002612312002</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312003">
+<a:ObjectID>20261231-4000-8000-0000-002612312003</a:ObjectID>
+<a:Name>事件编码</a:Name>
+<a:Code>event_code</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>事件编码
+与 msg_delivery.event_code 同口径
+@len 1..=50</a:Comment>
+<a:DataType>VARCHAR(50)</a:DataType>
+<a:Length>50</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312004">
+<a:ObjectID>20261231-4000-8000-0000-002612312004</a:ObjectID>
+<a:Name>业务ID</a:Name>
+<a:Code>business_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>业务ID
+与 msg_delivery.business_id 同口径（报警场景为报警ID），int8 存 u64 位模式</a:Comment>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312005">
+<a:ObjectID>20261231-4000-8000-0000-002612312005</a:ObjectID>
+<a:Name>渠道ID</a:Name>
+<a:Code>channel_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>渠道ID
+关联 msg_channel.id；每条渠道实例单独计数</a:Comment>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312006">
+<a:ObjectID>20261231-4000-8000-0000-002612312006</a:ObjectID>
+<a:Name>收件人目标类别ID</a:Name>
+<a:Code>target_category_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>收件人目标类别ID
+与 msg_delivery_target.target_category_id 同口径</a:Comment>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312007">
+<a:ObjectID>20261231-4000-8000-0000-002612312007</a:ObjectID>
+<a:Name>收件人目标标识</a:Name>
+<a:Code>target_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>收件人目标标识
+与 msg_delivery_target.target_id 同口径；空串表示该类别广播目标
+@len 0..=100</a:Comment>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312008">
+<a:ObjectID>20261231-4000-8000-0000-002612312008</a:ObjectID>
+<a:Name>已占用投递次数</a:Name>
+<a:Code>used_count</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>已占用投递次数
+建任务即占额，失败不返还；事件生命周期内累计，无时间窗口
+@range 0..=2147483647</a:Comment>
+<a:DefaultValue>0</a:DefaultValue>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312009">
+<a:ObjectID>20261231-4000-8000-0000-002612312009</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312010">
+<a:ObjectID>20261231-4000-8000-0000-002612312010</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312011">
+<a:ObjectID>20261231-4000-8000-0000-002612312011</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o2612312012">
+<a:ObjectID>20261231-4000-8000-0000-002612312012</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+</c:Columns>
+<c:Keys>
+<o:Key Id="o2612312021">
+<a:ObjectID>20261231-4000-8000-0000-002612312021</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o2612312002"/>
+</c:Key.Columns>
+</o:Key>
+<o:Key Id="o2612312022">
+<a:ObjectID>20261231-4000-8000-0000-002612312022</a:ObjectID>
+<a:Name>事件渠道与收件人唯一</a:Name>
+<a:Code>event_code_and_business_id_and_channel_id_and_target_category_id_and_target_id</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Key.Columns>
+<o:Column Ref="o2612312003"/>
+<o:Column Ref="o2612312004"/>
+<o:Column Ref="o2612312005"/>
+<o:Column Ref="o2612312006"/>
+<o:Column Ref="o2612312007"/>
+</c:Key.Columns>
+</o:Key>
+</c:Keys>
+<c:Indexes>
+<o:Index Id="o2612312023">
+<a:ObjectID>20261231-4000-8000-0000-002612312023</a:ObjectID>
+<a:Name>PK_MSG_EVENT_CHANNEL_QUOTA</a:Name>
+<a:Code>PK_MSG_EVENT_CHANNEL_QUOTA</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o2612312021"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o2612312033">
+<a:ObjectID>20261231-4000-8000-0000-002612312033</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312002"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312002"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+<o:Index Id="o2612312025">
+<a:ObjectID>20261231-4000-8000-0000-002612312025</a:ObjectID>
+<a:Name>AK_EVENT_CODE_AND_BUSINESS_ID_AND_CHANNEL_ID_AND_TARGET_CATEGORY_ID_AND_TARGET_ID_MSG_EVENT_CHANNEL_QUOTA</a:Name>
+<a:Code>AK_EVENT_CODE_AND_BUSINESS_ID_AND_CHANNEL_ID_AND_TARGET_CATEGORY_ID_AND_TARGET_ID_MSG_EVENT_CHANNEL_QUOTA</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject>
+<o:Key Ref="o2612312022"/>
+</c:LinkedObject>
+<c:IndexColumns>
+<o:IndexColumn Id="o2612312035">
+<a:ObjectID>20261231-4000-8000-0000-002612312035</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312003"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312003"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o2612312036">
+<a:ObjectID>20261231-4000-8000-0000-002612312036</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312004"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312004"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o2612312037">
+<a:ObjectID>20261231-4000-8000-0000-002612312037</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312005"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312005"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o2612312038">
+<a:ObjectID>20261231-4000-8000-0000-002612312038</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312006"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312006"/>
+</c:Elements>
+</o:IndexColumn>
+<o:IndexColumn Id="o2612312039">
+<a:ObjectID>20261231-4000-8000-0000-002612312039</a:ObjectID>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<c:Column>
+<o:Column Ref="o2612312007"/>
+</c:Column>
+<c:Elements>
+<o:Column Ref="o2612312007"/>
+</c:Elements>
+</o:IndexColumn>
+</c:IndexColumns>
+</o:Index>
+</c:Indexes>
+<c:PrimaryKey>
+<o:Key Ref="o2612312021"/>
+</c:PrimaryKey>
+</o:Table>
 <o:Table Id="o2612262001">
 <a:ObjectID>20261226-4000-8000-0000-000000002001</a:ObjectID>
 <a:Name>事件分组</a:Name>
@@ -8622,6 +8949,24 @@ websocket / sse 渠道要求渲染结果是合法 JSON，不是就告警并回�
 DAT 1793435711</a:History>
 <a:DataType>TEXT</a:DataType>
 <a:GlobalObjectID/>
+</o:Column>
+<o:Column Id="o2612312050">
+<a:ObjectID>20261231-4000-8000-0000-002612312050</a:ObjectID>
+<a:Name>单事件投递上限</a:Name>
+<a:Code>max_deliver_per_event</a:Code>
+<a:CreationDate>1798723200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1798723200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:GlobalObjectID/>
+<a:Comment>同一事件在该渠道对每个收件人的最大投递次数
+0 表示不限；仅 quotaCounted=true 的轮次（报警成立与持续提醒）校验并占额
+按 (event_code, business_id, channel_id, target_category_id, target_id) 计数，手工重投与模拟不占额
+@range 0..=2147483647</a:Comment>
+<a:DefaultValue>0</a:DefaultValue>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
 </o:Column>
 <o:Column Id="o195">
 <a:ObjectID>1AD05056-997E-4F89-BA39-315D6D3C289A</a:ObjectID>

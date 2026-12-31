@@ -16,6 +16,8 @@ pub struct Model {
     pub options: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub payload_template: Option<String>,
+    /// 同一事件在该渠道对每个收件人的最大投递次数；0 表示不限
+    pub max_deliver_per_event: i64,
     pub remark: Option<String>,
     pub enabled: bool,
     pub creater_id: i64,

@@ -24,6 +24,14 @@ pub struct MsgChannelDto {
     /// 改这里不用重启：渠道写操作会触发消息缓存全量重建。
     /// @len 0..
     pub payload_template: Option<String>,
+    /// 同一事件在该渠道对每个收件人的最大投递次数
+    ///
+    /// 0 表示不限；仅 `quotaCounted=true` 的轮次（报警成立与持续提醒）校验并占额。
+    /// 按 (event_code, business_id, channel_id, target_category_id, target_id) 计数，
+    /// 手工重投与模拟消息不占额。
+    /// @range 0..=2147483647
+    #[db_default]
+    pub max_deliver_per_event: u64,
     /// 备注
     /// @len 0..=50
     pub remark: Option<String>,

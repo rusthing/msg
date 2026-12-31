@@ -78,7 +78,7 @@ export type DeliverStatus = 0 | 1 | 2 | 3;
 export type DeliverTargetStatus = 0 | 1 | 2 | 3;
 
 /** # 渠道投递状态（`msg_delivery_channel.deliver_channel_status`） */
-export type DeliverChannelStatus = 0 | 1 | 2;
+export type DeliverChannelStatus = 0 | 1 | 2 | 3;
 
 /** # 一条记录的最小约束：CRUD 表格都按 id 操作 */
 export type Row = { id: Id } & Record<string, unknown>;
@@ -156,6 +156,8 @@ export interface MsgChannelVo extends AuditFields {
   options?: string;
   /** 载荷模板，决定渠道报文正文长什么样 */
   payloadTemplate?: string;
+  /** 同一事件在该渠道对每个收件人的最大投递次数；0 表示不限 */
+  maxDeliverPerEvent: Id;
   remark?: string;
   enabled: boolean;
 }

@@ -143,4 +143,12 @@ pub struct MessageMsg {
     #[serde(default)]
     #[builder(default)]
     pub notice_seq: Option<u16>,
+    /// 是否计入「同一事件 × 渠道 × 收件人」的投递上限
+    ///
+    /// 缺省或 `false` 不校验也不占额；只有显式 `true` 才在建渠道投递行时预占配额。
+    /// 报警中心只在成立（Trigger）与持续提醒（Remind）轮次置 `true`，确认、结束、
+    /// 手工重发与超时催办都不占额；模拟消息即使置 `true` 也会被消息中心豁免。
+    #[serde(default)]
+    #[builder(default)]
+    pub quota_counted: Option<bool>,
 }

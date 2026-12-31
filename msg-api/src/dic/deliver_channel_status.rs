@@ -12,4 +12,6 @@ pub enum DeliverChannelStatus {
     Success = 1,
     /// 投递失败
     Failed = 2,
+    /// 已抑制（超出单事件渠道投递上限，未组任务、未发送）
+    Suppressed = 3,
 }
