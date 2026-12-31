@@ -507,12 +507,22 @@ const channel: EntityConfig = {
       options: CHANNEL_TYPES,
       tip: '渠道类型的唯一标识：决定发送方式、「渠道配置」出现哪些项，也决定投递主题的最后一段。建好后一般不改，业务叫法写在名称里',
     },
-    { key: 'name', label: '名称', kind: 'text', width: 160, required: true, searchable: true, maxLength: 50 },
+    { key: 'name', label: '名称', kind: 'text', width: 170, required: true, searchable: true, maxLength: 50 },
+    {
+      key: 'maxDeliverPerEvent',
+      label: '单事件投递上限',
+      kind: 'u64',
+      width: 130,
+      defaultValue: '0',
+      dbDefault: true,
+      tip: '同一事件在该渠道对每个收件人最多投递次数（0 表示不限）。仅报警成立与持续提醒轮次占用额度，手工重投与模拟消息不占额',
+    },
     {
       key: 'options',
       label: '渠道配置',
       kind: 'channelOptions',
       rows: 6,
+      inTable: false,
       tip: '按渠道类型显示对应配置项；留空的项使用系统默认值。改完立即生效，不需要重启',
     },
     {
@@ -522,20 +532,13 @@ const channel: EntityConfig = {
       width: 260,
       rows: 8,
       ellipsis: true,
+      inTable: false,
       tip: '报文模板，保存前会校验 JSON 格式与占位符。常用变量：{{targetId}} {{eventCode}} {{title}} {{content}} {{ext}} {{firstReceiveMs}} {{businessTriggerMs}}；字符串变量要写 {{var:json}}（自带引号），过滤器示例 {{title:trim|truncate(20)}}',
     },
-    {
-      key: 'maxDeliverPerEvent',
-      label: '单事件投递上限',
-      kind: 'u64',
-      width: 140,
-      defaultValue: '0',
-      dbDefault: true,
-      tip: '同一事件在该渠道对每个收件人最多投递次数；0 表示不限。仅报警成立与持续提醒轮次占用额度，手工重投与模拟消息不占额',
-    },
-    { key: 'remark', label: '备注', kind: 'text', width: 200, maxLength: 50, ellipsis: true },
-    { key: 'enabled', label: '启用', kind: 'bool', width: 90, defaultValue: true, switchable: true, inForm: false },
+    { key: 'remark', label: '备注', kind: 'text', width: 180, maxLength: 50, ellipsis: true, inTable: false },
+    { key: 'enabled', label: '启用', kind: 'bool', width: 80, defaultValue: true, switchable: true, inForm: false },
   ],
+  columnGroups: [{ fields: ['name', 'channelType'], title: '渠道' }],
 };
 
 /** # 消息定义 */
