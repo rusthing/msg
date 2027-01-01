@@ -1,20 +1,22 @@
-{"a": "msg", "t": "001", "c": "overview", "n": "概览", "p": "/", "cp": "overview", "lt": 1, "ic": "gauge", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002", "c": "msg-config", "n": "消息配置", "p": "/event-source", "cp": null, "lt": 1, "ic": "file-cog", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002001", "c": "event-source", "n": "事件来源", "p": "/event-source", "cp": "event-source", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002002", "c": "message-category", "n": "消息分类", "p": "/message-category", "cp": "message-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "普通消息、报警、遥测、遥控四类消息的分类字典"}
+{"a": "msg", "t": "001", "c": "overview", "n": "工作台", "p": "/", "cp": "overview", "lt": 1, "ic": "gauge", "v": true, "k": false, "en": true, "rm": "运行健康、待处理、配置体检与投递链路示意"}
+{"a": "msg", "t": "002", "c": "msg-config", "n": "消息配置", "p": "/message", "cp": null, "lt": 1, "ic": "file-cog", "v": true, "k": false, "en": true, "rm": "消息定义、消息目标、事件来源、事件分组、消息分类、目标类别、默认渠道集、投递渠道、事件级别"}
+{"a": "msg", "t": "002001", "c": "message", "n": "消息定义", "p": "/message", "cp": "message", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002002", "c": "message-target", "n": "消息目标", "p": "/message-target", "cp": "message-target", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002003", "c": "event-source", "n": "事件来源", "p": "/event-source", "cp": "event-source", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002004", "c": "event-group", "n": "事件分组", "p": "/event-group", "cp": "event-group", "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "按事件来源隔离的业务分组；外部来源可按 code 注册"}
+{"a": "msg", "t": "002005", "c": "message-category", "n": "消息分类", "p": "/message-category", "cp": "message-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "普通消息、报警、遥测、遥控四类消息的分类字典"}
+{"a": "msg", "t": "002006", "c": "target-category", "n": "目标类别", "p": "/target-category", "cp": "target-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002007", "c": "target-category-channel", "n": "默认渠道集", "p": "/target-category-channel", "cp": "target-category-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "002008", "c": "channel", "n": "投递渠道", "p": "/channel", "cp": "channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
 {"a": "msg", "t": "002009", "c": "event-level", "n": "事件级别", "p": "/event-level", "cp": "event-level", "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "报警中心注册的分级体系与事件级别只读投影"}
-{"a": "msg", "t": "002010", "c": "event-group", "n": "事件分组", "p": "/event-group", "cp": "event-group", "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "按事件来源隔离的业务分组；外部来源可按 code 注册"}
-{"a": "msg", "t": "002003", "c": "target-category", "n": "目标类别", "p": "/target-category", "cp": "target-category", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002004", "c": "channel", "n": "投递渠道", "p": "/channel", "cp": "channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002005", "c": "message", "n": "消息定义", "p": "/message", "cp": "message", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002006", "c": "message-target", "n": "消息目标", "p": "/message-target", "cp": "message-target", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "002008", "c": "target-category-channel", "n": "默认渠道集", "p": "/target-category-channel", "cp": "target-category-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "003", "c": "delivery-chain", "n": "投递链路", "p": "/delivery", "cp": null, "lt": 1, "ic": "send", "v": true, "k": false, "en": true, "rm": "投递记录 / 投递目标 / 投递渠道任务 / 渠道投递日志 / 死信"}
+{"a": "msg", "t": "003", "c": "delivery-chain", "n": "投递链路", "p": "/delivery", "cp": null, "lt": 1, "ic": "send", "v": true, "k": false, "en": true, "rm": "投递记录 / 死信 / 投递明细（投递目标 / 投递渠道任务 / 渠道投递日志）"}
 {"a": "msg", "t": "003001", "c": "delivery", "n": "投递记录", "p": "/delivery", "cp": "delivery", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "003002", "c": "delivery-target", "n": "投递目标", "p": "/delivery-target", "cp": "delivery-target", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "003003", "c": "delivery-channel", "n": "投递渠道任务", "p": "/delivery-channel", "cp": "delivery-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "003004", "c": "delivery-channel-log", "n": "渠道投递日志", "p": "/delivery-channel-log", "cp": "delivery-channel-log", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "003005", "c": "dead-letter", "n": "死信", "p": "/dead-letter", "cp": "dead-letter", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "004", "c": "queues", "n": "队列", "p": "/message-queue", "cp": null, "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
-{"a": "msg", "t": "004001", "c": "message-queue", "n": "消息队列", "p": "/message-queue", "cp": "message-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
-{"a": "msg", "t": "004002", "c": "delivery-queue", "n": "投递队列", "p": "/delivery-queue", "cp": "delivery-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "003002", "c": "dead-letter", "n": "死信", "p": "/dead-letter", "cp": "dead-letter", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": null}
+{"a": "msg", "t": "003003", "c": "delivery-detail", "n": "投递明细", "p": "/delivery-detail", "cp": "delivery-detail", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "投递目标 / 投递渠道任务 / 渠道投递日志，三个页签按投递 ID 逐层下钻"}
+{"a": "msg", "t": "003901", "c": "delivery-target", "n": "投递目标", "p": "/delivery-target", "cp": "delivery-target", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
+{"a": "msg", "t": "003902", "c": "delivery-channel", "n": "投递渠道任务", "p": "/delivery-channel", "cp": "delivery-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
+{"a": "msg", "t": "003903", "c": "delivery-channel-log", "n": "渠道投递日志", "p": "/delivery-channel-log", "cp": "delivery-channel-log", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
+{"a": "msg", "t": "004", "c": "queues", "n": "队列", "p": "/queue", "cp": null, "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
+{"a": "msg", "t": "004001", "c": "queue", "n": "队列", "p": "/queue", "cp": "queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
+{"a": "msg", "t": "004901", "c": "message-queue", "n": "消息队列", "p": "/message-queue", "cp": "message-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
+{"a": "msg", "t": "004902", "c": "delivery-queue", "n": "投递队列", "p": "/delivery-queue", "cp": "delivery-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}

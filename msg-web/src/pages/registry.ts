@@ -1,8 +1,14 @@
 import { createElement, type ComponentType } from "react";
 import Dashboard from "@/pages/Dashboard";
+import DeadLetterPage from "@/pages/DeadLetterPage";
+import DeliveryDetailPage from "@/pages/DeliveryDetailPage";
+import DeliveryPage from "@/pages/DeliveryPage";
 import EntityPage from "@/pages/EntityPage";
 import EventLevelPage from "@/pages/EventLevelPage";
+import MessageDetailPage from "@/pages/MessageDetailPage";
+import MessageListPage from "@/pages/MessageListPage";
 import MessageTargetPage from "@/pages/MessageTargetPage";
+import QueuePage from "@/pages/QueuePage";
 import { ENTITIES } from "@/entities";
 
 function entityComponent(key: string): ComponentType {
@@ -19,13 +25,10 @@ const messageCategoryPage = entityComponent("message-category");
 const eventLevelGroupPage = entityComponent("event-level-group");
 const targetCategoryPage = entityComponent("target-category");
 const channelPage = entityComponent("channel");
-const messagePage = entityComponent("message");
 const targetCategoryChannelPage = entityComponent("target-category-channel");
-const deliveryPage = entityComponent("delivery");
 const deliveryTargetPage = entityComponent("delivery-target");
 const deliveryChannelPage = entityComponent("delivery-channel");
 const deliveryChannelLogPage = entityComponent("delivery-channel-log");
-const deadLetterPage = entityComponent("dead-letter");
 const messageQueuePage = entityComponent("message-queue");
 const deliveryQueuePage = entityComponent("delivery-queue");
 
@@ -39,14 +42,17 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   "event-level": EventLevelPage,
   "target-category": targetCategoryPage,
   channel: channelPage,
-  message: messagePage,
+  message: MessageListPage,
+  "message-detail": MessageDetailPage,
   "message-target": MessageTargetPage,
   "target-category-channel": targetCategoryChannelPage,
-  delivery: deliveryPage,
+  delivery: DeliveryPage,
+  "delivery-detail": DeliveryDetailPage,
   "delivery-target": deliveryTargetPage,
   "delivery-channel": deliveryChannelPage,
   "delivery-channel-log": deliveryChannelLogPage,
-  "dead-letter": deadLetterPage,
+  "dead-letter": DeadLetterPage,
+  queue: QueuePage,
   "message-queue": messageQueuePage,
   "delivery-queue": deliveryQueuePage,
 };
@@ -61,6 +67,7 @@ export const PAGE_PERMS: Record<string, string> = {
   "target-category": "GET:/msg/target-category/page",
   channel: "GET:/msg/channel/page",
   message: "GET:/msg/message/page",
+  "message-detail": "GET:/msg/message/page",
   "message-target": "GET:/msg/message-target/page",
   "target-category-channel": "GET:/msg/target-category-channel/page",
   delivery: "GET:/msg/delivery/search/page",
@@ -74,7 +81,9 @@ export const PAGE_PERMS: Record<string, string> = {
 
 /** 聚合总览没有独立统计接口；实际读取多张真实表的 count/page。 */
 export const PAGE_PERM_EXCEPTIONS: Record<string, string> = {
-  overview: "聚合页无独立 overview URN，分别校验 event-source/message-category/channel/message/delivery/dead-letter/message-queue/delivery-queue 的真实查询 URN；新增统计卡片时复核",
+  overview: "聚合页无独立 overview URN，按区块分别校验所读数据源的真实查询 URN（message/target-category/channel/message-target/target-category-channel/event-source/event-group/message-category/delivery/dead-letter），无权区块显示「无权查看」；新增统计卡片时复核",
+  "delivery-detail": "合并页无单一查询 URN：三个页签分别校验 GET:/msg/delivery-target/page、GET:/msg/delivery-channel/page、GET:/msg/delivery-channel-log/page，无权限的页签不展示",
+  queue: "合并页无单一查询 URN：两个页签分别校验 GET:/msg/message-queue/page、GET:/msg/delivery-queue/page，无权限的页签不展示",
 };
 
 /** 旧菜单 component 名保留映射；不新增第二套页面实现。 */

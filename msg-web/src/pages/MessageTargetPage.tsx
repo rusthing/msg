@@ -425,15 +425,26 @@ const messageTargetImportConfig = listImportConfig({
   ],
 });
 
-export default function MessageTargetPage() {
+export interface MessageTargetPageProps {
+  /**
+   * 单消息模式（消息详情「接收目标」tab）：左侧消息列表收起，只展示这一条消息的接收目标，
+   * 新增时所属消息固定为当前消息；批量改渠道 / 复制到其他消息 / 删除与主从页同一套。
+   */
+  fixedMessageId?: string;
+}
+
+export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageProps = {}) {
+  const locked = Boolean(fixedMessageId);
   const toast = useToast();
   const { sources } = useEventSources();
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
   const [activeMessageCategoryId, setActiveMessageCategoryId] = useState('');
   const [searchText, setSearchText] = useState('');
   const [keyword, setKeyword] = useState('');
-  /** 左栏已选消息（多选）：空数组表示未选，此时右栏为空态 */
-  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
+  /** 左栏已选消息（多选）：空数组表示未选，此时右栏为空态；单消息模式下固定为当前消息 */
+  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>(() =>
+    fixedMessageId ? [fixedMessageId] : [],
+  );
 
   const loadOptions = useCallback(async (): Promise<TargetOptions> => {
     const results = await Promise.allSettled([
@@ -639,10 +650,17 @@ export default function MessageTargetPage() {
     reload: reloadTargets,
     setPageNum,
     setPageSize,
-  } = usePagedQuery<Row>(fetchTargets, {}, 10, 'msg-message-targets-by-scope', {
-    enabled: selectedMessageIds.length > 0,
-    keepPrevious: false,
-  });
+  } = usePagedQuery<Row>(
+    fetchTargets,
+    // 单消息模式：首屏就按当前消息过滤，避免先拉一次全量再被覆盖
+    fixedMessageId ? messageScopeParams([fixedMessageId]) : {},
+    10,
+    'msg-message-targets-by-scope',
+    {
+      enabled: selectedMessageIds.length > 0,
+      keepPrevious: false,
+    },
+  );
 
   const clearTargetSelection = useCallback(() => {
     setSelectedKeys([]);
@@ -670,6 +688,20 @@ export default function MessageTargetPage() {
     },
     [clearTargetSelection, columnFilters, runTargetQuery, sorts],
   );
+
+  /** 单消息模式切换到另一条消息（同路由不同 id）：把查询范围换到新消息 */
+  const lastFixedMessageId = useRef(fixedMessageId);
+  useEffect(() => {
+    if (!fixedMessageId || lastFixedMessageId.current === fixedMessageId) {
+      return;
+    }
+    lastFixedMessageId.current = fixedMessageId;
+    setSelectedMessageIds([fixedMessageId]);
+    clearTargetSelection();
+    runTargetQuery([fixedMessageId], columnFilters, sorts);
+    // 只在固定消息变化时重查；列筛选/排序随用户操作各自触发
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fixedMessageId]);
 
   const toggleMessage = (id: string) => {
     setMessageSelection(toggleMessageSelection(selectedMessageIds, id));
@@ -898,7 +930,7 @@ export default function MessageTargetPage() {
     const categoryFilterOptions = options.categories
       .map((row) => ({ value: String(row.id), label: categoryLabel(row) }))
       .sort((left, right) => left.label.localeCompare(right.label));
-    return [
+    const list: SpecColumn<Row>[] = [
       {
         title: '消息',
         dataIndex: 'messageId',
@@ -1008,9 +1040,17 @@ export default function MessageTargetPage() {
                   默认
                 </span>
               ) : null}
-              {items.map((item) => (
+              {items.slice(0, 1).map((item) => (
                 <ChannelChip key={item.id} item={item} />
               ))}
+              {items.length > 1 ? (
+                <span
+                  className="inline-flex items-center rounded-md border border-line bg-sunken px-1.5 py-0.5 text-[11px] leading-4 font-medium text-ink-soft"
+                  title={`共 ${items.length} 个渠道：${items.map((item) => item.name).join('、')}`}
+                >
+                  +{items.length - 1}
+                </span>
+              ) : null}
             </div>
           );
         },
@@ -1044,8 +1084,11 @@ export default function MessageTargetPage() {
         ),
       },
     ];
+    // 单消息模式（消息详情「接收目标」tab）下每行都是同一条消息，不重复展示「消息」列
+    return locked ? list.filter((column) => column.dataIndex !== 'messageId') : list;
   }, [
     categoryRows,
+    locked,
     messageRows,
     openEdit,
     options.categories,
@@ -1340,7 +1383,9 @@ export default function MessageTargetPage() {
   const submit = async () => {
     if (saving) return;
     const nextErrors: FormErrors = {};
-    if (draft.messageIds.length === 0) {
+    // 单消息模式：所属消息固定为当前消息，不接受表单里的旧值
+    const messageIds = fixedMessageId ? [fixedMessageId] : draft.messageIds;
+    if (messageIds.length === 0) {
       nextErrors.messages = editing ? '请选择所属消息' : '请至少选择一条所属消息';
     }
     if (!draft.targetCategoryId) {
@@ -1373,11 +1418,10 @@ export default function MessageTargetPage() {
         await targetApi.modify({
           ...base,
           id: editing.id,
-          messageId: draft.messageIds[0],
+          messageId: messageIds[0],
         });
         toast.success('修改成功');
       } else {
-        const messageIds = draft.messageIds;
         const results = await Promise.allSettled(
           messageIds.map((messageId) => targetApi.add({ ...base, messageId })),
         );
@@ -1469,19 +1513,184 @@ export default function MessageTargetPage() {
       </div>
     ) : undefined;
 
+  /** 右栏：接收目标面板（固定消息模式与主从模式共用同一份） */
+  const rightPane = (
+          <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+            {selectedMessageIds.length > 0 ? (
+              <>
+                <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-[15px] font-semibold text-ink">接收目标</h2>
+                      {locked ? null : (
+                        <Badge tone="neutral">已选 {selectedMessageIds.length} 条消息</Badge>
+                      )}
+                    </div>
+                    {locked ? null : (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {selectedMessages.slice(0, 6).map((message) => {
+                        const id = String(message.id);
+                        const name = messageNameOf(id);
+                        const code = String(message.eventCode ?? '');
+                        return (
+                          <span
+                            key={id}
+                            title={code ? `${name}（${code}）` : name}
+                            className="inline-flex max-w-[240px] items-center gap-1 rounded-full border border-line bg-sunken py-0.5 pl-2 pr-1 text-[11.5px] text-ink-soft"
+                          >
+                            <span className="truncate">{name}</span>
+                            <button
+                              type="button"
+                              aria-label={`取消选择 ${name}`}
+                              title="从已选消息中移除"
+                              onClick={() => toggleMessage(id)}
+                              className="grid size-4 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                      {selectedMessages.length > 6 ? (
+                        <span
+                          className="text-[11.5px] text-muted"
+                          title={selectedMessages
+                            .slice(6)
+                            .map((message) => messageNameOf(message.id))
+                            .join('、')}
+                        >
+                          其余 {selectedMessages.length - 6} 条
+                        </span>
+                      ) : null}
+                    </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Plus className="size-3.5" />}
+                      onClick={openAdd}
+                    >
+                      新增目标
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
+                  <SpecTable<Row>
+                    pageKey="msg-message-targets"
+                    importConfig={messageTargetImportConfig}
+                    rowKey="id"
+                    columns={columns}
+                    dataSource={data.list}
+                    loading={loading}
+                    onReload={reloadTargets}
+                    refreshing={loading}
+                    sorts={sorts}
+                    onSortsChange={handleSortsChange}
+                    columnFilters={columnFilters}
+                    onColumnFiltersChange={handleColumnFiltersChange}
+                    loadColumnValues={loadColumnValues}
+                    toolbarLeft={
+                      <ResetFiltersButton
+                        onReset={resetColumnQuery}
+                        disabled={!hasColumnQuery}
+                        label="重置列筛选与排序"
+                      />
+                    }
+                    toolbarRight={batchBar}
+                    selectedRows={selectedKeys.length > 0 ? selectedTargetRows() : undefined}
+                    rowSelection={{
+                      type: 'checkbox',
+                      selectedRowKeys: selectedKeys,
+                      onChange: (keys, rows) => {
+                        const nextKeys = keys.map(String);
+                        const nextSet = new Set(nextKeys);
+                        for (const row of rows) {
+                          const id = String(row.id);
+                          if (nextSet.has(id)) selectedRowsRef.current.set(id, row);
+                        }
+                        for (const key of Array.from(selectedRowsRef.current.keys())) {
+                          if (!nextSet.has(key)) selectedRowsRef.current.delete(key);
+                        }
+                        setSelectedKeys(nextKeys);
+                      },
+                    }}
+                    pagination={{
+                      current: pageNum,
+                      pageSize,
+                      total: data.total,
+                      showSizeChanger: true,
+                      showTotal: (total) => `共 ${total} 条`,
+                      onChange: (page, size) => {
+                        if (size !== pageSize) {
+                          setPageSize(size);
+                          return;
+                        }
+                        setPageNum(page);
+                      },
+                    }}
+                    minWidth={1080}
+                    locale={{
+                      emptyText: error ? (
+                        <ErrorBlock error={error} onRetry={reloadTargets} title="消息目标读取失败" />
+                      ) : (
+                        <EmptyState
+                          title="所选消息还没有配置接收目标"
+                          description="没有目标时，这些消息不会投递给任何人。点击右上角「新增目标」开始配置。"
+                        />
+                      ),
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex h-full items-center justify-center p-6">
+                <EmptyState
+                  title={
+                    optionsLoading
+                      ? '正在加载消息…'
+                      : visibleMessages.length === 0
+                        ? '没有匹配的消息'
+                        : '请先在左侧选择消息'
+                  }
+                  description={
+                    optionsLoading
+                      ? undefined
+                      : visibleMessages.length === 0
+                        ? '调整左侧来源页签或搜索关键字后再试。'
+                        : '勾选一条或多条消息，右侧会汇总显示这些消息配置的接收目标；未选择消息时不展示目标列表。'
+                  }
+                />
+              </div>
+            )}
+          </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="shrink-0">
-        <SourceTabs sources={sources} value={activeSourceId} onChange={setActiveSourceId} />
-      </div>
+      {locked ? (
+        <>
+          {options.failed ? (
+            <div className="shrink-0 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+              部分选项加载失败，消息/类别/渠道可能显示不全；点击右栏刷新或稍后重新进入。
+            </div>
+          ) : null}
+          <div className="min-h-0 flex-1">{rightPane}</div>
+        </>
+      ) : (
+        <>
+          <div className="shrink-0">
+            <SourceTabs sources={sources} value={activeSourceId} onChange={setActiveSourceId} />
+          </div>
 
-      {options.failed ? (
-        <div className="shrink-0 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-[12px] text-warn">
-          部分选项加载失败，消息/类别/渠道可能显示不全；点击右栏刷新或稍后重新进入。
-        </div>
-      ) : null}
+          {options.failed ? (
+            <div className="shrink-0 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+              部分选项加载失败，消息/类别/渠道可能显示不全；点击右栏刷新或稍后重新进入。
+            </div>
+          ) : null}
 
-      <SplitPane
+          <SplitPane
         storageKey="msg.message-target.list-width"
         initial={300}
         min={220}
@@ -1643,155 +1852,10 @@ export default function MessageTargetPage() {
             </div>
           </div>
         }
-        second={
-          <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface">
-            {selectedMessageIds.length > 0 ? (
-              <>
-                <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[15px] font-semibold text-ink">接收目标</h2>
-                      <Badge tone="neutral">已选 {selectedMessageIds.length} 条消息</Badge>
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {selectedMessages.slice(0, 6).map((message) => {
-                        const id = String(message.id);
-                        const name = messageNameOf(id);
-                        const code = String(message.eventCode ?? '');
-                        return (
-                          <span
-                            key={id}
-                            title={code ? `${name}（${code}）` : name}
-                            className="inline-flex max-w-[240px] items-center gap-1 rounded-full border border-line bg-sunken py-0.5 pl-2 pr-1 text-[11.5px] text-ink-soft"
-                          >
-                            <span className="truncate">{name}</span>
-                            <button
-                              type="button"
-                              aria-label={`取消选择 ${name}`}
-                              title="从已选消息中移除"
-                              onClick={() => toggleMessage(id)}
-                              className="grid size-4 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </span>
-                        );
-                      })}
-                      {selectedMessages.length > 6 ? (
-                        <span
-                          className="text-[11.5px] text-muted"
-                          title={selectedMessages
-                            .slice(6)
-                            .map((message) => messageNameOf(message.id))
-                            .join('、')}
-                        >
-                          其余 {selectedMessages.length - 6} 条
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon={<Plus className="size-3.5" />}
-                      onClick={openAdd}
-                    >
-                      新增目标
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
-                  <SpecTable<Row>
-                    pageKey="msg-message-targets"
-                    importConfig={messageTargetImportConfig}
-                    rowKey="id"
-                    columns={columns}
-                    dataSource={data.list}
-                    loading={loading}
-                    onReload={reloadTargets}
-                    refreshing={loading}
-                    sorts={sorts}
-                    onSortsChange={handleSortsChange}
-                    columnFilters={columnFilters}
-                    onColumnFiltersChange={handleColumnFiltersChange}
-                    loadColumnValues={loadColumnValues}
-                    toolbarLeft={
-                      <ResetFiltersButton
-                        onReset={resetColumnQuery}
-                        disabled={!hasColumnQuery}
-                        label="重置列筛选与排序"
-                      />
-                    }
-                    toolbarRight={batchBar}
-                    selectedRows={selectedKeys.length > 0 ? selectedTargetRows() : undefined}
-                    rowSelection={{
-                      type: 'checkbox',
-                      selectedRowKeys: selectedKeys,
-                      onChange: (keys, rows) => {
-                        const nextKeys = keys.map(String);
-                        const nextSet = new Set(nextKeys);
-                        for (const row of rows) {
-                          const id = String(row.id);
-                          if (nextSet.has(id)) selectedRowsRef.current.set(id, row);
-                        }
-                        for (const key of Array.from(selectedRowsRef.current.keys())) {
-                          if (!nextSet.has(key)) selectedRowsRef.current.delete(key);
-                        }
-                        setSelectedKeys(nextKeys);
-                      },
-                    }}
-                    pagination={{
-                      current: pageNum,
-                      pageSize,
-                      total: data.total,
-                      showSizeChanger: true,
-                      showTotal: (total) => `共 ${total} 条`,
-                      onChange: (page, size) => {
-                        if (size !== pageSize) {
-                          setPageSize(size);
-                          return;
-                        }
-                        setPageNum(page);
-                      },
-                    }}
-                    minWidth={1080}
-                    locale={{
-                      emptyText: error ? (
-                        <ErrorBlock error={error} onRetry={reloadTargets} title="消息目标读取失败" />
-                      ) : (
-                        <EmptyState
-                          title="所选消息还没有配置接收目标"
-                          description="没有目标时，这些消息不会投递给任何人。点击右上角「新增目标」开始配置。"
-                        />
-                      ),
-                    }}
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="flex h-full items-center justify-center p-6">
-                <EmptyState
-                  title={
-                    optionsLoading
-                      ? '正在加载消息…'
-                      : visibleMessages.length === 0
-                        ? '没有匹配的消息'
-                        : '请先在左侧选择消息'
-                  }
-                  description={
-                    optionsLoading
-                      ? undefined
-                      : visibleMessages.length === 0
-                        ? '调整左侧来源页签或搜索关键字后再试。'
-                        : '勾选一条或多条消息，右侧会汇总显示这些消息配置的接收目标；未选择消息时不展示目标列表。'
-                  }
-                />
-              </div>
-            )}
-          </div>
-        }
-      />
+        second={rightPane}
+          />
+        </>
+      )}
 
       <Modal
         open={formOpen}
@@ -1806,16 +1870,29 @@ export default function MessageTargetPage() {
       >
         <div className="flex flex-col gap-4">
           <Field label="所属消息" required error={formErrors.messages}>
-            <MessagePicker
-              messages={options.messages}
-              value={draft.messageIds}
-              onChange={changeMessageIds}
-              multiple={!editing}
-            />
+            {locked ? (
+              <div className="rounded-md border border-line bg-sunken px-2.5 py-1.5 text-[12.5px] text-ink">
+                {messageNameOf(fixedMessageId ?? '')}
+                <span className="ml-1 font-mono text-[11px] text-muted">
+                  {String(messageRows.get(String(fixedMessageId))?.eventCode ?? '')}
+                </span>
+              </div>
+            ) : (
+              <MessagePicker
+                messages={options.messages}
+                value={draft.messageIds}
+                onChange={changeMessageIds}
+                multiple={!editing}
+              />
+            )}
             <p className="mt-1 text-[11.5px] leading-4 text-muted">
-              {editing
-                ? '可把这条目标改归属到另一条消息。'
-                : '可多选；保存后会为每条选中的消息各新增一条相同配置的目标，已存在相同目标的消息会新增失败并提示。'}
+              {locked
+                ? editing
+                  ? '所属消息固定为当前消息，如需改归属请到「消息目标」页操作。'
+                  : '新增的目标只属于当前消息。'
+                : editing
+                  ? '可把这条目标改归属到另一条消息。'
+                  : '可多选；保存后会为每条选中的消息各新增一条相同配置的目标，已存在相同目标的消息会新增失败并提示。'}
             </p>
           </Field>
 

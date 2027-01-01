@@ -2,9 +2,11 @@ import type { AdmMenuVo } from "@/lib/types";
 import { ENTITIES } from "@/entities";
 
 const STATIC_TITLES: Record<string, string> = {
-  "/": "消息中心",
+  "/": "工作台",
   "/login": "登录",
   "/profile": "个人资料",
+  "/delivery-detail": "投递明细",
+  "/queue": "队列",
 };
 
 function normalizePath(path: string): string {
@@ -22,6 +24,8 @@ function pathMatches(menuPath: string, pathname: string): boolean {
 export function titleOfPath(pathname: string, menus: AdmMenuVo[] = []): string {
   const normalized = normalizePath(pathname) || "/";
   if (STATIC_TITLES[normalized]) return STATIC_TITLES[normalized];
+  // 消息详情：/message/<id>，优先于菜单 /message 的前缀匹配
+  if (/^\/message\/[^/]+$/.test(normalized)) return "消息详情";
 
   let matched: AdmMenuVo | null = null;
   let matchedPath = "";
@@ -37,7 +41,8 @@ export function titleOfPath(pathname: string, menus: AdmMenuVo[] = []): string {
   }
   if (matched) return matched.name;
 
-  const slug = normalized.split("/").filter(Boolean).pop() ?? "";
+  const segments = normalized.split("/").filter(Boolean);
+  const slug = segments.pop() ?? "";
   if (slug === "event-category") return "消息分类";
-  return ENTITIES.find((item) => item.key === slug)?.title ?? "消息中心";
+  return ENTITIES.find((item) => item.key === slug)?.title ?? "工作台";
 }

@@ -52,6 +52,26 @@ function labelOf(row: Row): string {
   return String(row.id);
 }
 
+/**
+ * 投递渠道任务的可读标签：「渠道名 · 投递地址」。
+ * 渠道任务的记录里只有 channelId，直接读会退化成「渠道 #2 · ...」，
+ * 这里把投递渠道表拉一次补上渠道名（数量在几十条以内，拉一次够用）。
+ */
+async function deliveryChannelLabels(records: Row[]): Promise<Map<string, string>> {
+  const channels = await fetchRows('/msg/channel');
+  const names = new Map(
+    channels.map((row) => [String(row.id), String(row.name || row.code || '')]),
+  );
+  const labels = new Map<string, string>();
+  for (const row of records) {
+    const channelId = String(row.channelId ?? '');
+    const channelName = names.get(channelId) || `渠道 #${channelId}`;
+    const address = String(row.address ?? '').trim();
+    labels.set(String(row.id), address ? `${channelName} · ${address}` : channelName);
+  }
+  return labels;
+}
+
 /** 实体自定义了 `displayLabel` 就用它，否则按 name / code / 主键兜底 */
 function readableLabel(key: string, row: Row): string {
   const custom = entityOf(key)?.displayLabel?.(row);
@@ -164,9 +184,11 @@ export function useRefOptions(
           return [key, EMPTY];
         }
         const records = await fetchRows(config.path);
+        const labelsOverride =
+          key === 'delivery-channel' ? await deliveryChannelLabels(records) : null;
         const entries = records.map((row) => {
           const id = String(row.id);
-          return { id, row, label: readableLabel(key, row) };
+          return { id, row, label: labelsOverride?.get(id) ?? readableLabel(key, row) };
         });
         return [
           key,

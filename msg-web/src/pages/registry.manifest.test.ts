@@ -16,13 +16,22 @@ describe("msg 页面注册表", () => {
       expect(PAGE_COMPONENTS[entity.key], entity.key).toBeTruthy();
       expect(PAGE_PERMS[entity.key], entity.key).toMatch(/^GET:\/msg\//);
     }
-    expect(Object.keys(PAGE_COMPONENTS)).toHaveLength(ENTITIES.length + 1);
+    // 非实体的独立页面：工作台（overview）、消息详情、投递明细、队列
+    const nonEntity = ["overview", "message-detail", "delivery-detail", "queue"];
+    for (const key of nonEntity) {
+      expect(PAGE_COMPONENTS[key], key).toBeTruthy();
+    }
+    expect(Object.keys(PAGE_COMPONENTS)).toHaveLength(ENTITIES.length + nonEntity.length);
   });
 
   it("隐藏分级体系和旧分类别名链接仍有标题/组件", () => {
     expect(PAGE_COMPONENTS["event-level-group"]).toBeTruthy();
     expect(titleOfPath("/event-level-group")).toBe("事件分级体系");
     expect(titleOfPath("/event-category")).toBe("消息分类");
+    expect(titleOfPath("/")).toBe("工作台");
+    expect(titleOfPath("/delivery-detail")).toBe("投递明细");
+    expect(titleOfPath("/queue")).toBe("队列");
+    expect(titleOfPath("/message/4252713883056910336")).toBe("消息详情");
   });
   const manifest = JSON.parse(
     readFileSync(fileURLToPath(new URL("../../../data/page-components.json", import.meta.url)), "utf8"),

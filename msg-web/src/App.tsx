@@ -11,6 +11,9 @@ import { ProfilePage } from "@/pages/ProfilePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { appConfig } from "@/app.config";
 import { LEGACY_COMPONENT_ALIASES, PAGE_PERMS, resolveComponent } from "@/pages/registry";
+import MessageDetailPage from "@/pages/MessageDetailPage";
+import DeliveryDetailPage from "@/pages/DeliveryDetailPage";
+import QueuePage from "@/pages/QueuePage";
 import { ENTITIES } from "@/entities";
 import { isCrossShell } from "@/lib/shell";
 import type { AdmMenuVo } from "@/lib/types";
@@ -87,6 +90,21 @@ function renderMenu(menu: AdmMenuVo) {
   return perm ? <RequirePerm perm={perm}>{page}</RequirePerm> : page;
 }
 
+/** 旧菜单地址 → 合并后的新地址（书签不 404）。 */
+const LEGACY_REDIRECTS: Record<string, string> = {
+  "delivery-target": "/delivery-detail?tab=targets",
+  "delivery-channel": "/delivery-detail?tab=channels",
+  "delivery-channel-log": "/delivery-detail?tab=logs",
+  "message-queue": "/queue?tab=message",
+  "delivery-queue": "/queue?tab=delivery",
+};
+
+/** 非实体页面（菜单里可能还没有，但直达地址必须可用）。 */
+const EXTRA_STATIC_ROUTES: Array<{ path: string; component: string }> = [
+  { path: "delivery-detail", component: "delivery-detail" },
+  { path: "queue", component: "queue" },
+];
+
 export function AppRoutes() {
   const { authz, authzError, authzLoading, refreshAuthz } = useAuth();
   const {
@@ -107,6 +125,8 @@ export function AppRoutes() {
       if (isCrossShell(menu)) continue;
       const path = menu.path.startsWith("/") ? menu.path.slice(1) : menu.path;
       if (!path || seen.has(path)) continue;
+      // 旧菜单项（即使线上还没停用）也一律走重定向，不再渲染旧表页面
+      if (LEGACY_REDIRECTS[path]) continue;
       seen.add(path);
       routes.push({ path, menu });
     }
@@ -116,8 +136,9 @@ export function AppRoutes() {
   /** 所有实体路径都保留直达入口；后端已下发同 path 时以菜单标题/权限为准。 */
   const staticRoutes = useMemo(() => {
     const seen = new Set(menuRoutes.map((item) => item.path));
-    return ENTITIES.map((entity) => ({ path: entity.key, component: entity.key })).filter(
-      (item) => !seen.has(item.path),
+    const entityRoutes = ENTITIES.map((entity) => ({ path: entity.key, component: entity.key }));
+    return [...entityRoutes, ...EXTRA_STATIC_ROUTES].filter(
+      (item) => !seen.has(item.path) && !LEGACY_REDIRECTS[item.path],
     );
   }, [menuRoutes]);
 
@@ -184,18 +205,39 @@ export function AppRoutes() {
         ))}
         {staticRoutes.map(({ path, component }) => {
           const Page = resolveComponent(component)!;
+          const perm = PAGE_PERMS[component];
           return (
             <Route
               key={path}
               path={path}
               element={
-                <RequirePerm perm={PAGE_PERMS[component]}>
+                perm ? (
+                  <RequirePerm perm={perm}>
+                    <Page />
+                  </RequirePerm>
+                ) : (
                   <Page />
-                </RequirePerm>
+                )
               }
             />
           );
         })}
+        {/* 消息详情：非菜单路由，页面门沿用消息定义的查询 URN。 */}
+        <Route
+          path="message/:id"
+          element={
+            <RequirePerm perm={PAGE_PERMS["message-detail"]}>
+              <MessageDetailPage />
+            </RequirePerm>
+          }
+        />
+        {/* 合并页兜底：不经菜单位直接访问也能打开（页面内按页签各自鉴权）。 */}
+        <Route path="delivery-detail" element={<DeliveryDetailPage />} />
+        <Route path="queue" element={<QueuePage />} />
+        {/* 旧地址重定向：被合并/撤并的菜单不再 404。 */}
+        {Object.entries(LEGACY_REDIRECTS).map(([from, to]) => (
+          <Route key={from} path={from} element={<Navigate to={to} replace />} />
+        ))}
         {/* 旧消息分类地址与 event-category component 别名继续可用。 */}
         <Route path="event-category" element={<Navigate to="/message-category" replace />} />
         <Route path="*" element={fallback} />

@@ -66,6 +66,7 @@ import {
   SpecTable,
   specColumnFilterParams,
   toSnake,
+  type SpecBatchContext,
   type SpecColumn,
   type SpecColumnFilter,
   type SpecSort,
@@ -575,6 +576,23 @@ export interface EntityPageProps {
   sectionTitle?: ReactNode;
   /** 删除成功回调：主表删除当前选中行时，外层据此清空子表选择 */
   onDeleted?: (row: MsgRow) => void;
+  /**
+   * 追加列：`inline` 追加在普通字段之后（消息列表的「接收目标 / 投递渠道」摘要）；
+   * `trailing` 紧挨「操作」列之前并随操作列右固定（投递记录的「接收延迟」）。
+   */
+  extraColumns?: { inline?: ColumnsType<MsgRow>; trailing?: ColumnsType<MsgRow> };
+  /** 行点击（操作列、开关、按钮、链接不触发）：消息定义 → 详情；投递记录 → 投递链路抽屉 */
+  onRowClick?: (record: MsgRow) => void;
+  /** 新增成功回调（拿到新增后的记录）：消息新增后直达消息详情的「接收目标」tab */
+  onCreated?: (record: MsgRow) => void;
+  /** 首次进入时的筛选草稿（从链接带条件进来，如死信页 `?subject=`），之后由用户正常修改 */
+  initialDraft?: FilterDraft;
+  /** 批量操作区（透传给 SpecTable 自动多选），配合表格的「已选 N 条」汇总条 */
+  batchActions?: (context: SpecBatchContext<MsgRow>) => ReactNode;
+  /** 列表刷新信号：数值变化时重拉当前页（如抽屉里再次投递后刷新投递记录） */
+  refreshSignal?: number;
+  /** 详情抽屉底部附加内容（如死信「复制原始负载」） */
+  detailExtra?: (record: MsgRow) => ReactNode;
 }
 
 export default function EntityPage({
@@ -583,6 +601,13 @@ export default function EntityPage({
   selectable,
   sectionTitle,
   onDeleted,
+  extraColumns,
+  onRowClick,
+  onCreated,
+  initialDraft,
+  batchActions,
+  refreshSignal,
+  detailExtra,
 }: EntityPageProps) {
   const toast = useToast();
   const confirmAction = useConfirm();
@@ -595,6 +620,30 @@ export default function EntityPage({
     () => buildImportConfig(config, fixedFilters ?? emptyFilters),
     [config, fixedFilters],
   );
+  /**
+   * 查询参数键：`search/page` 的 Bean Searcher 只认实体列名（snake_case），
+   * 驼峰业务键发过去不报错也不生效，必须在这里统一转换。
+   */
+  const paramKey = (key: string) => (config.searchEndpoint === false ? key : toSnake(key));
+  /** 把筛选草稿翻成查询参数（空值不传，避免变成等值条件）；首屏初始草稿也走这一份 */
+  const draftToParams = (values: FilterDraft): QueryParams => {
+    const params: QueryParams = {};
+    for (const field of config.fields) {
+      if (!field.searchable || fixedKeys.includes(field.key) || field.key === config.sourceField) {
+        continue;
+      }
+      const value = values[field.key];
+      if (value === undefined || value === '') {
+        continue;
+      }
+      params[paramKey(field.key)] = field.kind === 'bool' ? value === 'true' || value === true : value;
+    }
+    return params;
+  };
+  /** 链接带进来的初始筛选（只算首屏一次） */
+  const initialDraftRef = useRef<FilterDraft>(initialDraft ?? {});
+  const initialQueryRef = useRef<QueryParams>(draftToParams(initialDraftRef.current));
+  const refreshRef = useRef(refreshSignal);
 
   const { data, loading, error, pageNum, pageSize, search, reload, setPageNum, setPageSize } =
     usePagedQuery<MsgRow>(
@@ -607,6 +656,7 @@ export default function EntityPage({
       // 首屏也要带默认排序，否则第一页与「查询」之后的顺序不一致
       {
         ...fixedFilters,
+        ...initialQueryRef.current,
         ...(config.defaultOrderBy ? { _orderBy: config.defaultOrderBy } : {}),
       },
       10,
@@ -618,7 +668,7 @@ export default function EntityPage({
   const sourceField = config.sourceField;
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
 
-  const [draft, setDraft] = useState<FilterDraft>({});
+  const [draft, setDraft] = useState<FilterDraft>(initialDraftRef.current);
   /** 表头列筛选：与分页、排序一起发给服务端，页面不对一页数据做本地过滤。 */
   const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   /** 列头三态排序（服务端 `_orderBy`）：null 表示用实体的默认排序 */
@@ -730,12 +780,6 @@ export default function EntityPage({
    */
   const columnsRef = useRef<SpecColumn<MsgRow>[]>([]);
 
-  /**
-   * 查询参数键：`search/page` 的 Bean Searcher 只认实体列名（snake_case），
-   * 驼峰业务键发过去不报错也不生效，必须在这里统一转换。
-   */
-  const paramKey = (key: string) => (config.searchEndpoint === false ? key : toSnake(key));
-
   const applyFilters = (
     next: FilterDraft,
     nextKeyword: string,
@@ -759,18 +803,7 @@ export default function EntityPage({
       params,
       specColumnFilterParams(columnsRef.current, nextColumnFilters),
     );
-    for (const field of searchFields) {
-      if (field.key === sourceField) {
-        continue;
-      }
-      const value = next[field.key];
-      if (value === undefined || value === '') {
-        continue;
-      }
-      const key = paramKey(field.key);
-      // 原生 Select 给字符串；服务端 QueryDto 是 bool，转回去避免依赖 serde 的宽松解析
-      params[key] = field.kind === 'bool' ? value === 'true' || value === true : value;
-    }
+    Object.assign(params, draftToParams(next));
     search(params);
   };
 
@@ -800,6 +833,17 @@ export default function EntityPage({
     // applyFilters/draft/keyword 每次渲染都是新的，这里只关心固定条件的签名
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fixedSignature]);
+
+  /** 外层刷新信号（如抽屉里再次投递成功）：只重拉当前页，不改筛选 */
+  useEffect(() => {
+    if (refreshRef.current === refreshSignal) {
+      return;
+    }
+    refreshRef.current = refreshSignal;
+    reload();
+    // reload 每次渲染都是新函数，这里只关心信号值
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshSignal]);
 
   /**
    * 把值灌进表单
@@ -855,12 +899,19 @@ export default function EntityPage({
       if (editing) {
         await api.modify({ ...body, id: editing.id });
         toast.success('修改成功');
+        setFormOpen(false);
+        reload();
       } else {
-        await api.add(body);
+        const created = await api.add(body);
         toast.success('新增成功');
+        setFormOpen(false);
+        if (onCreated && created && typeof created === 'object') {
+          // 外层接管后续动作（如消息新增后直达详情）；不再多余地刷新当前页
+          onCreated(created);
+        } else {
+          reload();
+        }
       }
-      setFormOpen(false);
-      reload();
     } catch (reason) {
       toast.error(errorMessage(reason));
     } finally {
@@ -1093,7 +1144,19 @@ export default function EntityPage({
       });
     }
 
+    // 外层注入的列：inline 跟在普通字段之后（摘要类）；trailing 紧挨操作列前并随操作列右固定
+    for (const extra of extraColumns?.inline ?? []) {
+      result.push(extra);
+    }
+
     result.push(...trailingSwitches);
+
+    for (const extra of extraColumns?.trailing ?? []) {
+      result.push({
+        ...extra,
+        fixed: isDesktop ? 'right' : undefined,
+      });
+    }
 
     result.push({
       title: '操作',
@@ -1124,7 +1187,7 @@ export default function EntityPage({
     return result;
     // 依赖里刻意不放 `api`：它按 path 记忆化，path 变了 config 也会变
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, isDesktop, refOptions, fixedKeys]);
+  }, [config, isDesktop, refOptions, fixedKeys, extraColumns]);
 
   // 列定义每次渲染都是新的，ref 指向最新一份，供 applyFilters 取字段映射
   columnsRef.current = columns as SpecColumn<MsgRow>[];
@@ -1586,18 +1649,28 @@ export default function EntityPage({
               : undefined
           }
           onRow={
-            selectable
+            selectable || onRowClick
               ? (record) => ({
                   style: { cursor: 'pointer' },
                   onClick: (event: ReactMouseEvent<HTMLElement>) => {
-                    if ((event.target as HTMLElement).closest('.msg-table-actions')) {
+                    // 行内操作区、开关、按钮、链接不触发行点击
+                    if (
+                      (event.target as HTMLElement).closest(
+                        '.msg-table-actions, .msg-switch-hit, button, a, input, textarea, select',
+                      )
+                    ) {
                       return;
                     }
-                    selectable.onSelect(record);
+                    if (selectable) {
+                      selectable.onSelect(record);
+                      return;
+                    }
+                    onRowClick?.(record);
                   },
                 })
               : undefined
           }
+          {...(batchActions ? { batchActions } : {})}
           minWidth={scrollX}
           pagination={{
             current: pageNum,
@@ -1758,6 +1831,7 @@ export default function EntityPage({
             </Descriptions.Item>
           </Descriptions>
         )}
+        {detail && detailExtra ? <div className="mt-3">{detailExtra(detail)}</div> : null}
       </Drawer>
     </div>
   );

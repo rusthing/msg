@@ -6,6 +6,7 @@
     "delivery",
     "delivery-channel",
     "delivery-channel-log",
+    "delivery-detail",
     "delivery-queue",
     "delivery-target",
     "event-group",
@@ -14,9 +15,11 @@
     "event-source",
     "message",
     "message-category",
+    "message-detail",
     "message-queue",
     "message-target",
     "overview",
+    "queue",
     "target-category",
     "target-category-channel"
   ]

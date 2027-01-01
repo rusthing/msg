@@ -2,29 +2,26 @@ import type { AdmMenuContract } from "@/lib/adm-contract";
 
 /** 仅开发环境且 adm 不可达时使用；生产严格依赖 /adm/auth/me。 */
 const GROUPS: Array<[string, string, string, string]> = [
-  ["002", "msg-config", "消息配置", "/event-source"],
+  ["002", "msg-config", "消息配置", "/message"],
   ["003", "delivery-chain", "投递链路", "/delivery"],
-  ["004", "queues", "队列", "/message-queue"],
+  ["004", "queues", "队列", "/queue"],
 ];
 
 const PAGES: Array<[string, string, string, string, string?]> = [
-  ["001", "overview", "概览", "/", "gauge"],
-  ["002001", "event-source", "事件来源", "/event-source", "list"],
-  ["002002", "message-category", "消息分类", "/message-category", "list"],
+  ["001", "overview", "工作台", "/", "gauge"],
+  ["002001", "message", "消息定义", "/message", "list"],
+  ["002002", "message-target", "消息目标", "/message-target", "list"],
+  ["002003", "event-source", "事件来源", "/event-source", "list"],
+  ["002004", "event-group", "事件分组", "/event-group", "layers"],
+  ["002005", "message-category", "消息分类", "/message-category", "list"],
+  ["002006", "target-category", "目标类别", "/target-category", "list"],
+  ["002007", "target-category-channel", "默认渠道集", "/target-category-channel", "list"],
+  ["002008", "channel", "投递渠道", "/channel", "list"],
   ["002009", "event-level", "事件级别", "/event-level", "layers"],
-  ["002010", "event-group", "事件分组", "/event-group", "layers"],
-  ["002003", "target-category", "目标类别", "/target-category", "list"],
-  ["002004", "channel", "投递渠道", "/channel", "list"],
-  ["002005", "message", "消息定义", "/message", "list"],
-  ["002006", "message-target", "消息目标", "/message-target", "list"],
-  ["002008", "target-category-channel", "默认渠道集", "/target-category-channel", "list"],
   ["003001", "delivery", "投递记录", "/delivery", "list"],
-  ["003002", "delivery-target", "投递目标", "/delivery-target", "list"],
-  ["003003", "delivery-channel", "投递渠道任务", "/delivery-channel", "list"],
-  ["003004", "delivery-channel-log", "渠道投递日志", "/delivery-channel-log", "list"],
-  ["003005", "dead-letter", "死信", "/dead-letter", "list"],
-  ["004001", "message-queue", "消息队列", "/message-queue", "list"],
-  ["004002", "delivery-queue", "投递队列", "/delivery-queue", "list"],
+  ["003002", "dead-letter", "死信", "/dead-letter", "list"],
+  ["003003", "delivery-detail", "投递明细", "/delivery-detail", "list"],
+  ["004001", "queue", "队列", "/queue", "list"],
 ];
 
 function menu(
