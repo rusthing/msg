@@ -17,6 +17,6 @@
 {"a": "msg", "t": "003902", "c": "delivery-channel", "n": "投递渠道任务", "p": "/delivery-channel", "cp": "delivery-channel", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
 {"a": "msg", "t": "003903", "c": "delivery-channel-log", "n": "渠道投递日志", "p": "/delivery-channel-log", "cp": "delivery-channel-log", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
 {"a": "msg", "t": "004", "c": "queues", "n": "队列", "p": "/queue", "cp": null, "lt": 1, "ic": "layers", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
-{"a": "msg", "t": "004001", "c": "queue", "n": "队列", "p": "/queue", "cp": "queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
+{"a": "msg", "t": "004001", "c": "queue", "n": "队列总览", "p": "/queue", "cp": "queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": true, "rm": "消息队列 / 投递队列"}
 {"a": "msg", "t": "004901", "c": "message-queue", "n": "消息队列", "p": "/message-queue", "cp": "message-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}
 {"a": "msg", "t": "004902", "c": "delivery-queue", "n": "投递队列", "p": "/delivery-queue", "cp": "delivery-queue", "lt": 1, "ic": "list", "v": true, "k": false, "en": false, "rm": null}

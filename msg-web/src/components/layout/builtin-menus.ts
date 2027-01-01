@@ -21,7 +21,7 @@ const PAGES: Array<[string, string, string, string, string?]> = [
   ["003001", "delivery", "投递记录", "/delivery", "list"],
   ["003002", "dead-letter", "死信", "/dead-letter", "list"],
   ["003003", "delivery-detail", "投递明细", "/delivery-detail", "list"],
-  ["004001", "queue", "队列", "/queue", "list"],
+  ["004001", "queue", "队列总览", "/queue", "list"],
 ];
 
 function menu(
