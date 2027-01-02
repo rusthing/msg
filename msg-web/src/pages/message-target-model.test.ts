@@ -6,17 +6,21 @@ import {
   conditionValueOptions,
   defaultTargetMode,
   describeCondition,
+  eventGroupFilterOptions,
+  eventGroupLabel,
   filterMessageList,
   messageCategoryLabel,
   messageCategoryTone,
   messageScopeParams,
   modesForCategory,
   parseConditions,
+  reconcileEventGroupFilter,
   sortMessageCategories,
   splitTargetKeys,
   targetModeOf,
   targetRuleKey,
   toggleMessageSelection,
+  UNGROUPED_EVENT_GROUP,
 } from './message-target-model';
 
 const userCategory = { id: '1', code: 'user', name: '用户', allowBroadcast: true, targetKeys: 'userIds' } as Row;
@@ -207,5 +211,80 @@ describe('左部消息分类展示与过滤', () => {
     expect(ids(filterMessageList(messages, { categoryId: '2', keyword: '滞留' }))).toEqual(['3']);
     expect(ids(filterMessageList(messages, { keyword: 'alarm' }))).toEqual(['3', '1']);
     expect(filterMessageList(messages, { categoryId: '3' })).toEqual([]);
+  });
+});
+
+describe('左部消息事件分组筛选', () => {
+  const groups = [
+    { id: '12', eventSourceId: '1', code: 'g-b', name: 'B组' },
+    { id: '11', eventSourceId: '1', code: 'g-a', name: 'A组', archived: true },
+    { id: '21', eventSourceId: '2', code: 'g-c', name: 'C组' },
+  ] as Row[];
+  const sources = [
+    { id: '1', name: '报警' },
+    { id: '2', name: '数据检查' },
+  ] as Row[];
+
+  it('分组展示名：名称优先，其次编码，再次主键', () => {
+    expect(eventGroupLabel(groups[0])).toBe('B组');
+    expect(eventGroupLabel({ id: '9', code: 'code-9' } as Row)).toBe('code-9');
+    expect(eventGroupLabel({ id: '9' } as Row)).toBe('9');
+    expect(eventGroupLabel(undefined)).toBe('');
+  });
+
+  it('选了具体来源：只列该来源分组，归档标注，末尾补未分组', () => {
+    expect(eventGroupFilterOptions(groups, sources, '1')).toEqual([
+      { value: '11', label: 'A组（已归档）' },
+      { value: '12', label: 'B组' },
+      { value: UNGROUPED_EVENT_GROUP, label: '未分组' },
+    ]);
+    expect(eventGroupFilterOptions(groups, sources, '2')).toEqual([
+      { value: '21', label: 'C组' },
+      { value: UNGROUPED_EVENT_GROUP, label: '未分组' },
+    ]);
+  });
+
+  it('全部来源：按来源分组列 optgroup，未知来源兜底，未分组仍在末尾', () => {
+    const withOrphan = [...groups, { id: '31', eventSourceId: '9', name: '孤儿组' }] as Row[];
+    const options = eventGroupFilterOptions(withOrphan, sources, '');
+    expect(options[0]).toEqual({
+      label: '报警',
+      options: [
+        { value: '11', label: 'A组（已归档）' },
+        { value: '12', label: 'B组' },
+      ],
+    });
+    expect(options[1]).toEqual({
+      label: '数据检查',
+      options: [{ value: '21', label: 'C组' }],
+    });
+    expect(options[2]).toEqual({
+      label: '未知来源',
+      options: [{ value: '31', label: '孤儿组' }],
+    });
+    expect(options[options.length - 1]).toEqual({ value: UNGROUPED_EVENT_GROUP, label: '未分组' });
+  });
+
+  it('消息列表过滤：事件分组、未分组与来源/分类/关键字叠加生效', () => {
+    const messages = [
+      { id: '1', eventSourceId: '1', categoryId: '2', eventGroupId: '11', eventCode: 'alarm.b', name: '禁入报警' },
+      { id: '2', eventSourceId: '1', categoryId: '1', eventCode: 'normal.a', name: '系统公告' },
+      { id: '3', eventSourceId: '2', categoryId: '2', eventGroupId: '21', eventCode: 'alarm.a', name: '滞留报警' },
+      { id: '4', eventSourceId: '1', categoryId: '1060', eventGroupId: '12', eventCode: 'telemetry.x', name: '电量遥测' },
+    ] as Row[];
+    const ids = (rows: Row[]) => rows.map((row) => row.id);
+    expect(ids(filterMessageList(messages, { eventGroupId: '11' }))).toEqual(['1']);
+    expect(ids(filterMessageList(messages, { eventGroupId: UNGROUPED_EVENT_GROUP }))).toEqual(['2']);
+    expect(ids(filterMessageList(messages, { eventGroupId: '12', sourceId: '1' }))).toEqual(['4']);
+    expect(filterMessageList(messages, { eventGroupId: '11', sourceId: '2' })).toEqual([]);
+    expect(ids(filterMessageList(messages, { eventGroupId: UNGROUPED_EVENT_GROUP, keyword: '公告' }))).toEqual(['2']);
+  });
+
+  it('来源切换校正事件分组：不属于新来源的分组清空，未分组保留', () => {
+    expect(reconcileEventGroupFilter('11', groups, '1')).toBe('11');
+    expect(reconcileEventGroupFilter('11', groups, '2')).toBe('');
+    expect(reconcileEventGroupFilter('21', groups, '')).toBe('21');
+    expect(reconcileEventGroupFilter(UNGROUPED_EVENT_GROUP, groups, '2')).toBe(UNGROUPED_EVENT_GROUP);
+    expect(reconcileEventGroupFilter('', groups, '2')).toBe('');
   });
 });

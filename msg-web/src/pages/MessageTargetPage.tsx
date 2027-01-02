@@ -1,7 +1,7 @@
 /**
  * # 消息目标（消息多选 + 标准表格）
  *
- * 左栏是消息列表（来源页签 + 关键字搜索 + 消息分类过滤 + 多选）：勾选一条或多条消息，勾选结果就是右栏的
+ * 左栏是消息列表（来源页签 + 关键字搜索 + 消息分类 + 事件分组过滤 + 多选）：勾选一条或多条消息，勾选结果就是右栏的
  * 查询范围；一条都没勾时右栏为空态（不展示「全部消息的目标」兜底）。
  * 右栏是所选消息的接收目标，统一用 SpecTable 标准表格系列：列筛选、多表头排序、跨页多选、
  * 导出（当前筛选 / 导出所选）、工具四件套与分页左下角总数；批量操作支持改渠道、复制到其他
@@ -58,18 +58,22 @@ import {
   conditionValuePlaceholder,
   defaultTargetMode,
   describeCondition,
+  eventGroupFilterOptions,
+  eventGroupLabel,
   filterMessageList,
   messageCategoryLabel,
   messageCategoryTone,
   messageScopeParams,
   modesForCategory,
   parseConditions,
+  reconcileEventGroupFilter,
   sortMessageCategories,
   splitTargetKeys,
   subjectSourceOf,
   targetModeOf,
   targetRuleKey,
   toggleMessageSelection,
+  UNGROUPED_EVENT_GROUP,
   type ConditionDescription,
   type ConditionRow,
   type MessageCategoryTone,
@@ -95,6 +99,7 @@ const targetSearchApi = crudOf('/msg/message-target/search');
 const bindingApi = crudOf('/msg/message-target-channel');
 const messageApi = crudOf('/msg/message');
 const messageCategoryApi = crudOf('/msg/message-category');
+const eventGroupApi = crudOf('/msg/event-group');
 const categoryApi = crudOf('/msg/target-category');
 const channelApi = crudOf('/msg/channel');
 const categoryChannelApi = crudOf('/msg/target-category-channel');
@@ -439,6 +444,7 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
   const { sources } = useEventSources();
   const [activeSourceId, setActiveSourceId] = useState(ALL_SOURCES);
   const [activeMessageCategoryId, setActiveMessageCategoryId] = useState('');
+  const [activeEventGroupId, setActiveEventGroupId] = useState('');
   const [searchText, setSearchText] = useState('');
   const [keyword, setKeyword] = useState('');
   /** 左栏已选消息（多选）：空数组表示未选，此时右栏为空态；单消息模式下固定为当前消息 */
@@ -476,6 +482,29 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
     loading: optionsLoading,
     reload: reloadOptions,
   } = useAsync(loadOptions, [], EMPTY_TARGET_OPTIONS, 'msg-message-target-options');
+
+  /**
+   * 事件分组：左栏消息按事件分组筛选（随来源页签联动）。
+   * 单独加载且失败时静默降级为空，不让没有事件分组查询权限的用户看到整页「部分选项加载失败」。
+   */
+  const { data: eventGroups } = useAsync<Row[]>(
+    async () => {
+      try {
+        const page = await eventGroupApi.page({ _page: 1, _size: 500 });
+        return page.list;
+      } catch {
+        try {
+          return await eventGroupApi.list();
+        } catch {
+          return [];
+        }
+      }
+    },
+    [],
+    [],
+    'msg-message-target-event-groups',
+    { enabled: !locked },
+  );
 
   /** 目录名称只用于把列表里的「用户/角色/组织 ID」翻成人看得懂的名字 */
   const { data: directoryNameMaps } = useAsync<DirectoryNameMaps>(
@@ -534,6 +563,20 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
         label: messageCategoryLabel(row),
       })),
     [options.messageCategories],
+  );
+
+  const eventGroupRows = useMemo(() => {
+    const map = new Map<string, Row>();
+    for (const row of eventGroups) {
+      map.set(String(row.id), row);
+    }
+    return map;
+  }, [eventGroups]);
+
+  /** 左栏事件分组选项：选了具体来源只列该来源的分组，全部来源按来源分组列 */
+  const eventGroupOptions = useMemo(
+    () => eventGroupFilterOptions(eventGroups, sources, activeSourceId),
+    [eventGroups, sources, activeSourceId],
   );
 
   const sourceLabels = useMemo(() => {
@@ -600,10 +643,24 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
       filterMessageList(options.messages, {
         sourceId: activeSourceId,
         categoryId: activeMessageCategoryId,
+        eventGroupId: activeEventGroupId,
         keyword,
       }),
-    [options.messages, activeSourceId, activeMessageCategoryId, keyword],
+    [options.messages, activeSourceId, activeMessageCategoryId, activeEventGroupId, keyword],
   );
+
+  /** 切换来源页签：选中的事件分组不属于新来源时清空（未分组对所有来源都有效） */
+  const changeSource = (nextSourceId: string) => {
+    setActiveSourceId(nextSourceId);
+    setActiveEventGroupId((current) => reconcileEventGroupFilter(current, eventGroups, nextSourceId));
+  };
+
+  /** 事件分组被删除后，旧的筛选值失效则回到「全部分组」 */
+  useEffect(() => {
+    if (!activeEventGroupId || activeEventGroupId === UNGROUPED_EVENT_GROUP) return;
+    if (eventGroups.length === 0 || eventGroupRows.has(activeEventGroupId)) return;
+    setActiveEventGroupId('');
+  }, [activeEventGroupId, eventGroupRows, eventGroups.length]);
 
   const selectedIdSet = useMemo(() => new Set(selectedMessageIds), [selectedMessageIds]);
   const selectedMessages = useMemo(
@@ -1658,7 +1715,7 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
                     optionsLoading
                       ? undefined
                       : visibleMessages.length === 0
-                        ? '调整左侧来源页签或搜索关键字后再试。'
+                        ? '调整左侧来源页签、消息分类、事件分组或搜索关键字后再试。'
                         : '勾选一条或多条消息，右侧会汇总显示这些消息配置的接收目标；未选择消息时不展示目标列表。'
                   }
                 />
@@ -1681,7 +1738,7 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
       ) : (
         <>
           <div className="shrink-0">
-            <SourceTabs sources={sources} value={activeSourceId} onChange={setActiveSourceId} />
+            <SourceTabs sources={sources} value={activeSourceId} onChange={changeSource} />
           </div>
 
           {options.failed ? (
@@ -1729,6 +1786,19 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
                 className="h-8 min-w-0 flex-1 text-[12px]"
               />
             </div>
+            {eventGroups.length > 0 ? (
+              <div className="flex shrink-0 items-center gap-2 px-3 pb-2">
+                <span className="shrink-0 text-[11.5px] text-muted">事件分组</span>
+                <Select
+                  value={activeEventGroupId || undefined}
+                  onChange={(value) => setActiveEventGroupId(String(value ?? ''))}
+                  options={eventGroupOptions}
+                  placeholder="全部分组"
+                  aria-label="按事件分组过滤"
+                  className="h-8 min-w-0 flex-1 text-[12px]"
+                />
+              </div>
+            ) : null}
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 pb-2.5 text-[11.5px] text-muted">
               {visibleMessages.length > 0 ? (
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -1776,7 +1846,13 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
                     const eventCode = String(message.eventCode ?? '');
                     const messageCategory = messageCategoryRows.get(String(message.categoryId ?? ''));
                     const categoryName = messageCategory ? messageCategoryLabel(messageCategory) : '';
-                    const rowTitle = [messageName, categoryName, eventCode].filter(Boolean).join(' · ');
+                    const messageGroup = message.eventGroupId
+                      ? eventGroupRows.get(String(message.eventGroupId))
+                      : undefined;
+                    const groupName = eventGroupLabel(messageGroup);
+                    const rowTitle = [messageName, categoryName, groupName, eventCode]
+                      .filter(Boolean)
+                      .join(' · ');
                     return (
                       <label
                         key={id}
@@ -1813,7 +1889,7 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
                               {count > 0 ? `${count} 个目标` : '未配置'}
                             </span>
                           </span>
-                          <span className="mt-1 flex min-w-0 items-center gap-1.5">
+                          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                             {categoryName ? (
                               <span
                                 className="inline-flex shrink-0 items-center gap-1 rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-ink-soft"
@@ -1827,6 +1903,14 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
                                   aria-hidden
                                 />
                                 {categoryName}
+                              </span>
+                            ) : null}
+                            {groupName ? (
+                              <span
+                                className="max-w-[110px] shrink-0 truncate rounded bg-sunken px-1 py-0.5 text-[10.5px] leading-none text-ink-soft"
+                                title={`事件分组：${groupName}`}
+                              >
+                                {groupName}
                               </span>
                             ) : null}
                             {!activeSourceId && sourceName ? (

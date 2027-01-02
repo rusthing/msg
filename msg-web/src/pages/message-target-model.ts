@@ -332,20 +332,102 @@ export function messageCategoryTone(code: unknown): MessageCategoryTone {
   }
 }
 
+/** 事件分组筛选的「未分组」哨兵值（真实分组 ID 都是数字串，不会冲突）。 */
+export const UNGROUPED_EVENT_GROUP = '__ungrouped__';
+
+/** 事件分组展示名：名称优先，其次编码，再次主键。 */
+export function eventGroupLabel(group: Row | undefined): string {
+  if (!group) return '';
+  return String(group.name || group.code || group.id || '');
+}
+
+export interface EventGroupFilterOption {
+  value?: string;
+  label: string;
+  options?: EventGroupFilterOption[];
+}
+
 /**
- * 左部消息列表过滤：来源 + 消息分类 + 关键字（名称/事件编码），按事件编码排序。
- * 关键字与来源沿用原来的本地过滤口径；分类为空表示全部分类。
+ * 左栏「事件分组」下拉选项：随事件来源联动。
+ * - 选了具体来源：只列该来源下的分组；
+ * - 全部来源：按来源分组（optgroup）列出来源下的分组；
+ * - 末尾固定「未分组」；已归档分组标注「已归档」仍可选（历史消息还能筛出来）。
+ */
+export function eventGroupFilterOptions(
+  groups: readonly Row[],
+  sources: readonly Row[],
+  sourceId: string,
+): EventGroupFilterOption[] {
+  const labelOf = (group: Row) =>
+    group.archived === true ? `${eventGroupLabel(group)}（已归档）` : eventGroupLabel(group);
+  const byName = (left: Row, right: Row) => eventGroupLabel(left).localeCompare(eventGroupLabel(right));
+  const ungrouped: EventGroupFilterOption = { value: UNGROUPED_EVENT_GROUP, label: '未分组' };
+  if (sourceId) {
+    const rows = groups
+      .filter((group) => String(group.eventSourceId ?? '') === sourceId)
+      .sort(byName)
+      .map((group) => ({ value: String(group.id), label: labelOf(group) }));
+    return [...rows, ungrouped];
+  }
+  const sourceOrder = new Map(sources.map((source, index) => [String(source.id), index]));
+  const sourceName = new Map(
+    sources.map((source) => [String(source.id), String(source.name || source.code || source.id)]),
+  );
+  const buckets = new Map<string, Row[]>();
+  for (const group of groups) {
+    const key = String(group.eventSourceId ?? '');
+    const list = buckets.get(key) ?? [];
+    list.push(group);
+    buckets.set(key, list);
+  }
+  const options: EventGroupFilterOption[] = [];
+  for (const [key, rows] of [...buckets.entries()].sort((left, right) => {
+    const leftRank = sourceOrder.get(left[0]) ?? Number.MAX_SAFE_INTEGER;
+    const rightRank = sourceOrder.get(right[0]) ?? Number.MAX_SAFE_INTEGER;
+    if (leftRank !== rightRank) return leftRank - rightRank;
+    return left[0].localeCompare(right[0]);
+  })) {
+    options.push({
+      label: sourceName.get(key) ?? '未知来源',
+      options: rows.sort(byName).map((group) => ({ value: String(group.id), label: labelOf(group) })),
+    });
+  }
+  return [...options, ungrouped];
+}
+
+/** 来源切换后校正事件分组选择：选了具体分组且不属于新来源时清空（未分组对所有来源都有效）。 */
+export function reconcileEventGroupFilter(
+  current: string,
+  groups: readonly Row[],
+  nextSourceId: string,
+): string {
+  if (!current || current === UNGROUPED_EVENT_GROUP || !nextSourceId) return current;
+  const group = groups.find((row) => String(row.id) === current);
+  if (!group) return '';
+  return String(group.eventSourceId ?? '') === nextSourceId ? current : '';
+}
+
+/**
+ * 左部消息列表过滤：来源 + 消息分类 + 事件分组 + 关键字（名称/事件编码），按事件编码排序。
+ * 关键字与来源沿用原来的本地过滤口径；分类为空表示全部分类；事件分组为空表示全部分组，
+ * `UNGROUPED_EVENT_GROUP` 只看没有分组的消息。
  */
 export function filterMessageList(
   messages: readonly Row[],
-  filter: { sourceId?: string; categoryId?: string; keyword?: string },
+  filter: { sourceId?: string; categoryId?: string; eventGroupId?: string; keyword?: string },
 ): Row[] {
   const matches = keywordMatcher(filter.keyword ?? '');
   const sourceId = String(filter.sourceId ?? '');
   const categoryId = String(filter.categoryId ?? '');
+  const eventGroupId = String(filter.eventGroupId ?? '');
   return messages
     .filter((row) => !sourceId || String(row.eventSourceId) === sourceId)
     .filter((row) => !categoryId || String(row.categoryId) === categoryId)
+    .filter((row) => {
+      if (!eventGroupId) return true;
+      const value = String(row.eventGroupId ?? '').trim();
+      return eventGroupId === UNGROUPED_EVENT_GROUP ? !value : value === eventGroupId;
+    })
     .sort((left, right) => String(left.eventCode ?? '').localeCompare(String(right.eventCode ?? '')))
     .filter((row) => matches(`${String(row.name ?? '')}\n${String(row.eventCode ?? '')}`));
 }
