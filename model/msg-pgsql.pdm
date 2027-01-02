@@ -7038,21 +7038,6 @@ DAT 1790254901</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
-<o:Column Id="o9800">
-<a:ObjectID>EAFD7383-0325-47C5-8E99-24CF0DD95CD1</a:ObjectID>
-<a:Name>是否默认渠道</a:Name>
-<a:Code>is_default</a:Code>
-<a:CreationDate>1795556298</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1795556298</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:History>ORG {EAFD7383-0325-47C5-8E99-24CF0DD95CD1}
-DAT 1795556298</a:History>
-<a:DefaultValue>false</a:DefaultValue>
-<a:DataType>BOOL</a:DataType>
-<a:Column.Mandatory>1</a:Column.Mandatory>
-<a:GlobalObjectID/>
-</o:Column>
 </c:Columns>
 <c:Keys>
 <o:Key Id="o94">

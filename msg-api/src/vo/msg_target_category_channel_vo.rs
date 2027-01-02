@@ -7,12 +7,11 @@ pub struct MsgTargetCategoryChannelVo {
     /// 目标类别ID
     pub target_category_id: u64,
     /// 渠道ID
-    pub channel_id: u64,
-    /// 是否默认渠道
     ///
-    /// 同一目标类别下可以标多条；消息目标没有显式渠道行（未指定）时按这几条投递，
-    /// 一条都没标则该类别没有默认渠道、这类目标不投递。
-    pub is_default: bool,
+    /// 本表是目标类别的默认渠道集，每一行都是该目标类别的默认渠道，可以多条并存
+    /// （如短信 + 邮件）；消息目标没有显式渠道行（未指定）时按该类别全部绑定投递，
+    /// 一条都没有则这类目标不投递。
+    pub channel_id: u64,
     /// 创建者ID
     pub creater_id: u64,
     /// 创建时间戳

@@ -365,8 +365,8 @@ fn to_channel_cache(ch: &MsgChannelVo) -> ChannelCache {
 ///
 /// 1. `msg_message_target_channel` 里显式绑定的渠道——这条消息的这个目标单独指定；
 /// 2. 没显式绑定就回退到 `msg_target_category_channel` 里该类别的默认渠道（类别
-///    owner 注册上来的出口，只认显式标了 `is_default` 的那几条，可以多条；一条都
-///    没标就是该类别没有默认渠道，这类目标不投递）。
+///    owner 注册上来的默认渠道集，表内每一行都是默认渠道，可以多条；该类别一条
+///    绑定都没有就是没有默认渠道，这类目标不投递）。
 ///
 /// 这样登记方只要声明「消息 → 类别」和「类别 → 渠道」，不必再为每条消息补一遍
 /// 目标的渠道行；后来调整默认渠道集，只对没显式绑定的目标生效。
@@ -554,9 +554,8 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
 
     // ── 目标类别 → 默认渠道（消息目标没显式渠道时的回退出口） ──
 
-    // 只认显式标了 is_default 的绑定，可以一条也可以多条（短信 + 邮件都算默认）；
-    // 一条都没标的类别就是「没有默认渠道」——不再退化成整组绑定，否则「没标默认」
-    // 会静默变成「全投」，与这里标出来的默认集含义相反。
+    // 本表就是默认渠道集：每一行都是该目标类别的默认渠道，可以一条也可以多条
+    // （短信 + 邮件都算默认）；该类别一条绑定都没有才是「没有默认渠道」。
     let category_channels: HashMap<u64, Vec<u64>> = {
         let links: Vec<MsgTargetCategoryChannelVo> =
             MsgTargetCategoryChannelSvc::list_by_query_dto(
@@ -567,7 +566,7 @@ pub async fn build_message_cache() -> anyhow::Result<HashMap<String, MessageCach
             .extra
             .unwrap_or_default();
         let mut defaults: HashMap<u64, Vec<u64>> = HashMap::new();
-        for link in links.iter().filter(|link| link.is_default) {
+        for link in links {
             defaults
                 .entry(link.target_category_id.0)
                 .or_default()

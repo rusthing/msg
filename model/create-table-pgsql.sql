@@ -1360,15 +1360,14 @@ create table msg_target_category_channel (
    create_ms            INT8                 not null,
    updater_id           INT8                 not null,
    update_ms            INT8                 not null,
-   is_default           BOOL                 not null default false,
    constraint PK_MSG_TARGET_CATEGORY_CHANNEL primary key (id),
    constraint AK_CHANNEL_ID_AND_TARGET_CATEGORY_ID_MSG_TARGET_CATEGORY_CHANNEL unique (channel_id, target_category_id)
 );
 
 comment on table msg_target_category_channel is
 '目标类别渠道（默认渠道集）
-消息目标没有显式渠道行（msg_message_target_channel）时，投递按这里标了 is_default 的渠道回退
-默认可以标多条（如短信 + 邮件都算默认）；一条都没标的类别视为没有默认渠道，未指定渠道的目标不投递
+本表每一行都是该目标类别的默认渠道，可多条并存（如短信 + 邮件）；不需要单独的「默认」标记字段
+消息目标没有显式渠道行（msg_message_target_channel）时，投递按该类别这里的全部绑定回退；一条绑定都没有则该类别没有默认渠道，未指定渠道的目标不投递
 显式绑定优先于这里；新建消息目标时渠道留空即「未指定」，保存后不写绑定行，投递才按这里解析';
 
 comment on column msg_target_category_channel.id is
@@ -1391,9 +1390,6 @@ comment on column msg_target_category_channel.updater_id is
 
 comment on column msg_target_category_channel.update_ms is
 '更新时间戳';
-
-comment on column msg_target_category_channel.is_default is
-'是否默认渠道：可标多条（如短信 + 邮件），标了的都参与回退；一条都没标表示该类别没有默认渠道。消息目标没有显式渠道行时才用它，显式绑定优先';
 
 /*==============================================================*/
 /* Index: msg_target_category_channel_PK                        */

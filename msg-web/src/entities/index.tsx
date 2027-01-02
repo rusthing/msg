@@ -681,7 +681,7 @@ const targetCategoryChannel: EntityConfig = {
   path: '/msg/target-category-channel',
   name: '默认渠道集',
   title: '默认渠道集',
-  desc: '目标类别的默认渠道：消息目标没单独指定渠道时，投递就按这里标了「默认渠道」的那几条走（可多条，短信 + 邮件能并存）；目标上显式绑定的渠道优先',
+  desc: '目标类别的默认渠道集：这里每一条绑定都是该类别的默认渠道（可多条并存，短信 + 邮件都能同时作为默认）；消息目标没单独指定渠道时按该类别这里配置的全部渠道投递，目标上显式绑定的渠道优先',
   icon: <Link2 size={16} />,
   group: 'definition',
   fields: [
@@ -695,14 +695,6 @@ const targetCategoryChannel: EntityConfig = {
       searchable: true,
     },
     { key: 'channelId', label: '渠道', kind: 'ref', ref: 'channel', width: 200, required: true, searchable: true },
-    {
-      key: 'isDefault',
-      label: '默认渠道',
-      kind: 'bool',
-      width: 120,
-      defaultValue: false,
-      tip: '可以标多条（例如短信 + 邮件都算默认），标了的都参与回退；一条都没标表示这个类别没有默认渠道，未指定渠道的目标就不会投递。只在消息目标没单独指定渠道时生效，改这里立即影响那些目标',
-    },
   ],
 };
 

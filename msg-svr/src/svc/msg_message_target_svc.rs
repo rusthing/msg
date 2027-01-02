@@ -14,7 +14,7 @@ use std::collections::HashSet;
 ///
 /// 只写「显式指定」的渠道：`channelIds` 不传（或传空）表示这个目标**没指定
 /// 渠道**，此时不写绑定行，投递解析时回退到目标类别的默认渠道
-/// （`msg_target_category_channel`，`is_default` 优先）。所以后来调整默认渠道集，
+/// （`msg_target_category_channel` 里的全部绑定都是默认渠道）。所以后来调整默认渠道集，
 /// 对没指定渠道的目标立即生效；显式指定过的目标不受影响。
 #[svc(
     after_add = Self::sync_channels_on_add,

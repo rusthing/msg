@@ -581,14 +581,14 @@ export default function MessageTargetPage({ fixedMessageId }: MessageTargetPageP
   }, [options.targets]);
 
   /**
-   * 目标类别的默认渠道：消息目标没指定渠道时，投递就按这几条走。
-   * 只认显式标了「默认渠道」的绑定，可以多条；一条都没标就是该类别没有默认渠道。
+   * 目标类别的默认渠道：消息目标没指定渠道时，投递就按该类别默认渠道集里的全部绑定走。
+   * 默认渠道集里的每一条都是默认渠道，可多条；一条绑定都没有就是该类别没有默认渠道。
    */
   const categoryDefaultsOf = useCallback(
     (categoryId: string): string[] => {
       if (!categoryId) return [];
       const defaults = options.categoryChannels
-        .filter((row) => String(row.targetCategoryId) === categoryId && Boolean(row.isDefault))
+        .filter((row) => String(row.targetCategoryId) === categoryId)
         .map((row) => String(row.channelId));
       return [...new Set(defaults)].filter((id) => channelRows.has(id));
     },

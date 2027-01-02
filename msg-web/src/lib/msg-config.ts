@@ -6,11 +6,8 @@
  *
  * 口径（与 msg-svr 的投递解析保持一致）：
  * - 一个目标显式绑定了渠道（`msg_message_target_channel`）就用显式渠道；
- * - 没显式绑定才回退目标类别的默认渠道（`msg_target_category_channel` 里 isDefault 的绑定）；
+ * - 没显式绑定才回退目标类别的默认渠道集（`msg_target_category_channel` 里该类别绑定的全部渠道，表内每一行都是默认渠道）；
  * - 渠道已停用（`enabled=false`）不算可用渠道。
- *
- * P1 把「默认渠道集」并进目标类别并废弃 `is_default` 后，这里只需把 `defaultsOfCategory`
- * 的 `Boolean(row.isDefault)` 去掉即可（该类别全部绑定都是默认渠道）。
  */
 import { crudOf } from '@/api/crud';
 import type { Row } from '@/api/types';
@@ -164,8 +161,7 @@ export function buildConfigInsights(bundle: MsgConfigBundle): MsgConfigInsights 
 
   const categoryDefaults = new Map<string, string[]>();
   for (const row of bundle.categoryChannels) {
-    // P1 废弃 is_default 后去掉这里的过滤，直接收该类别全部绑定。
-    if (!row.isDefault) continue;
+    // 默认渠道集表内每一行都是该类别默认渠道，直接收全部绑定。
     const categoryId = textOf(row.targetCategoryId);
     const list = categoryDefaults.get(categoryId) ?? [];
     list.push(textOf(row.channelId));
