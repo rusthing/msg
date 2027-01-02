@@ -4806,20 +4806,6 @@ DAT 1795156565</a:History>
 <a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
 <a:GlobalObjectID/>
 </o:EntityAttribute>
-<o:EntityAttribute Id="o9800">
-<a:ObjectID>EAFD7383-0325-47C5-8E99-24CF0DD95CD1</a:ObjectID>
-<a:Name>是否默认渠道</a:Name>
-<a:Code>is_default</a:Code>
-<a:CreationDate>1795556298</a:CreationDate>
-<a:Creator>张柏子</a:Creator>
-<a:ModificationDate>1795556298</a:ModificationDate>
-<a:Modifier>张柏子</a:Modifier>
-<a:Comment>同一目标类别下最多一条默认渠道：消息未指定渠道时投默认出口，由目标类别的注册方声明</a:Comment>
-<a:DefaultValue>false</a:DefaultValue>
-<a:DataType>BL</a:DataType>
-<a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
-<a:GlobalObjectID/>
-</o:EntityAttribute>
 </c:Attributes>
 </o:Entity>
 <o:Entity Id="o58">
